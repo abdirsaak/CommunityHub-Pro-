@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Debug Member Creation</title>
+</head>
+<body>
+    <h1>Debug Member Creation</h1>
+    <div id="results"></div>
+    <button onclick="testMemberCreation()">Test Member Creation</button>
+    
+    <script>
+        const API_BASE_URL = 'http://127.0.0.1:5000';
+        const results = document.getElementById('results');
+        
+        function log(message) {
+            results.innerHTML += '<p>' + message + '</p>';
+            console.log(message);
+        }
+        
+        async function testMemberCreation() {
+            results.innerHTML = '';
+            log('Starting member creation test...');
+            
+            try {
+                // Step 1: Login to get token
+                log('Step 1: Logging in...');
+                const loginResponse = await fetch(`${API_BASE_URL}/api/auth/login`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ username: 'admin', password: 'admin123' })
+                });
+                
+                if (!loginResponse.ok) {
+                    throw new Error('Login failed: ' + loginResponse.status);
+                }
+                
+                const loginData = await loginResponse.json();
+                const token = loginData.access_token;
+                log('✓ Login successful, token received');
+                
+                // Step 2: Test connectivity
+                log('Step 2: Testing connectivity...');
+                const testResponse = await fetch(`${API_BASE_URL}/test`);
+                if (testResponse.ok) {
+                    log('✓ Basic connectivity works');
+                } else {
+                    log('✗ Basic connectivity failed');
+                }
+                
+                // Step 3: Create FormData like the frontend does
+                log('Step 3: Creating FormData...');
+                const formData = new FormData();
+                formData.append('full_name', 'Debug Test User');
+                formData.append('age', '30');
+                formData.append('email', 'debug@test.com');
+                formData.append('phone_number', '+1234567890');
+                formData.append('address', '123 Debug St');
+                formData.append('occupation_type', 'Tester');
+                formData.append('has_paid', 'false');
+                
+                log('FormData created with keys: ' + Array.from(formData.keys()).join(', '));
+                
+                // Step 4: Test member creation
+                log('Step 4: Creating member...');
+                const memberResponse = await fetch(`${API_BASE_URL}/api/members`, {
+                    method: 'POST',
+                    headers: {
+                        'Authorization': `Bearer ${token}`
+                    },
+                    body: formData
+                });
+                
+                log('Response status: ' + memberResponse.status);
+                log('Response headers: ' + JSON.stringify(Object.fromEntries(memberResponse.headers.entries())));
+                
+                if (memberResponse.ok) {
+                    const memberData = await memberResponse.json();
+                    log('✓ Member created successfully!');
+                    log('Member ID: ' + memberData.member.id);
+                    log('Member Name: ' + memberData.member.full_name);
+                    
+                    // Clean up - delete the test member
+                    const deleteResponse = await fetch(`${API_BASE_URL}/api/members/${memberData.member.id}`, {
+                        method: 'DELETE',
+                        headers: { 'Authorization': `Bearer ${token}` }
+                    });
+                    
+                    if (deleteResponse.ok) {
+                        log('✓ Test member deleted');
+                    }
+                    
+                } else {
+                    const errorText = await memberResponse.text();
+                    log('✗ Member creation failed: ' + memberResponse.status);
+                    log('Error details: ' + errorText);
+                }
+                
+            } catch (error) {
+                log('✗ Test failed: ' + error.message);
+                log('Error type: ' + error.name);
+                console.error('Full error:', error);
+            }
+        }
+    </script>
+</body>
+</html>

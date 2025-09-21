@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Connection Test</title>
+</head>
+<body>
+    <h1>Backend Connection Test</h1>
+    <div id="results"></div>
+    
+    <script>
+        const results = document.getElementById('results');
+        
+        function log(message) {
+            results.innerHTML += '<p>' + message + '</p>';
+            console.log(message);
+        }
+        
+        async function testConnection() {
+            log('Testing connection to backend...');
+            
+            try {
+                // Test 1: Basic fetch
+                log('Test 1: Testing basic connectivity...');
+                const response = await fetch('http://localhost:5000/api/auth/login', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({
+                        username: 'admin',
+                        password: 'admin123'
+                    })
+                });
+                
+                if (response.ok) {
+                    const data = await response.json();
+                    log('✓ Connection successful! Token received.');
+                    
+                    // Test 2: Test member endpoint
+                    log('Test 2: Testing member endpoint...');
+                    const token = data.access_token;
+                    
+                    const formData = new FormData();
+                    formData.append('full_name', 'Test Connection User');
+                    formData.append('age', '25');
+                    formData.append('email', 'test@connection.com');
+                    
+                    const memberResponse = await fetch('http://localhost:5000/api/members', {
+                        method: 'POST',
+                        headers: {
+                            'Authorization': `Bearer ${token}`
+                        },
+                        body: formData
+                    });
+                    
+                    if (memberResponse.ok) {
+                        const memberData = await memberResponse.json();
+                        log('✓ Member creation successful!');
+                        log('Member ID: ' + memberData.member.id);
+                        
+                        // Clean up
+                        await fetch(`http://localhost:5000/api/members/${memberData.member.id}`, {
+                            method: 'DELETE',
+                            headers: {
+                                'Authorization': `Bearer ${token}`
+                            }
+                        });
+                        log('✓ Test member deleted.');
+                        
+                    } else {
+                        log('✗ Member creation failed: ' + memberResponse.status);
+                        log('Error: ' + await memberResponse.text());
+                    }
+                } else {
+                    log('✗ Connection failed: ' + response.status);
+                }
+                
+            } catch (error) {
+                log('✗ Error: ' + error.message);
+                log('Error type: ' + error.name);
+            }
+        }
+        
+        // Run test when page loads
+        testConnection();
+    </script>
+</body>
+</html>

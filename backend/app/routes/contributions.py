@@ -1,0 +1,542 @@
+from flask import Blueprint, request, jsonify
+from flask_jwt_extended import jwt_required, get_jwt_identity
+from app.models import Contribution, Member, Property, PaymentConfig, db
+from sqlalchemy import func, or_
+from datetime import datetime, timedelta
+
+contributions_bp = Blueprint('contributions', __name__, url_prefix='/api/contributions')
+
+@contributions_bp.route('/', methods=['GET'])
+@jwt_required()
+def get_contributions():
+    contributions = Contribution.query.all()
+    return jsonify([{
+        'id': c.contribution_id,
+        'member_id': c.member_id,
+        'amount': c.amount,
+        'payment_date': c.payment_date.isoformat() if c.payment_date else None,
+        'payment_status': c.payment_status,
+        'admin_id': c.admin_id
+    } for c in contributions])
+
+@contributions_bp.route('/', methods=['POST'])
+@jwt_required()
+def add_contribution():
+    data = request.json
+    if not data:
+        return jsonify({'message': 'No input data provided'}), 400
+    
+    member_id = data.get('member_id')
+    member = Member.query.get_or_404(member_id)
+    admin_id = int(get_jwt_identity())
+    
+    # Update has_paid for the member
+    member.has_paid = True
+    
+    try:
+        new_contribution = Contribution(
+            member_id=member_id,
+            amount=data['amount'],
+            payment_date=data.get('payment_date') and datetime.strptime(data.get('payment_date'), '%Y-%m-%d') or datetime.now(),
+            payment_status=data.get('payment_status', 'Paid'),
+            admin_id=admin_id
+        )
+        
+        db.session.add(new_contribution)
+        db.session.commit()
+        
+        return jsonify({
+            'message': 'Contribution added and payment status updated successfully',
+            'contribution': {
+                'id': new_contribution.contribution_id,
+                'member_id': new_contribution.member_id,
+                'amount': new_contribution.amount,
+                'payment_date': new_contribution.payment_date.isoformat() if new_contribution.payment_date else None,
+                'payment_status': new_contribution.payment_status,
+                'admin_id': new_contribution.admin_id
+            },
+            'member': {
+                'id': member.member_id,
+                'full_name': member.full_name,
+                'has_paid': bool(member.has_paid)
+            }
+        }), 201
+    except Exception as e:
+        db.session.rollback()
+        return jsonify({'message': str(e)}), 500
+
+@contributions_bp.route('/<int:contribution_id>', methods=['GET'])
+@jwt_required()
+def get_contribution(contribution_id):
+    contribution = Contribution.query.get_or_404(contribution_id)
+    return jsonify({
+        'id': contribution.contribution_id,
+        'member_id': contribution.member_id,
+        'amount': contribution.amount,
+        'payment_date': contribution.payment_date.isoformat() if contribution.payment_date else None,
+        'payment_status': contribution.payment_status,
+        'admin_id': contribution.admin_id
+    })
+
+@contributions_bp.route('/pay/<int:member_id>', methods=['POST'])
+@jwt_required()
+def pay_for_member(member_id):
+    data = request.json or {}
+    amount = data.get('amount', 100.0)
+    payment_date = data.get('payment_date')
+    payment_method = data.get('payment_method', 'Cash')
+    notes = data.get('notes', '')
+    admin_id = int(get_jwt_identity())
+    
+    member = Member.query.get_or_404(member_id)
+    member.has_paid = True
+    
+    try:
+        # Parse payment_date if provided, otherwise use current datetime
+        parsed_date = None
+        if payment_date:
+            try:
+                # If only date is provided, parse it and add current time
+                date_obj = datetime.strptime(payment_date, '%Y-%m-%d').date()
+                current_time = datetime.now().time()
+                parsed_date = datetime.combine(date_obj, current_time)
+            except ValueError:
+                return jsonify({'message': 'Invalid date format. Use YYYY-MM-DD'}), 400
+        else:
+            # Use current datetime if no date provided
+            parsed_date = datetime.now()
+        
+        new_contribution = Contribution(
+            member_id=member_id,
+            amount=amount,
+            payment_date=parsed_date,
+            payment_status='Paid',
+            payment_method=payment_method,
+            notes=notes,
+            admin_id=admin_id
+        )
+        
+        db.session.add(new_contribution)
+        db.session.commit()
+        
+        return jsonify({
+            'message': f'Payment of ${amount} recorded successfully for {member.full_name}',
+            'contribution': {
+                'id': new_contribution.contribution_id,
+                'amount': new_contribution.amount,
+                'payment_date': new_contribution.payment_date.isoformat() if new_contribution.payment_date else None,
+                'payment_status': new_contribution.payment_status,
+                'payment_method': payment_method,
+                'notes': notes
+            }
+        }), 201
+    except Exception as e:
+        db.session.rollback()
+        return jsonify({'message': str(e)}), 500
+
+@contributions_bp.route('/<int:contribution_id>', methods=['PUT'])
+@jwt_required()
+def update_contribution(contribution_id):
+    contribution = Contribution.query.get_or_404(contribution_id)
+    data = request.json
+    if not data:
+        return jsonify({'message': 'No input data provided'}), 400
+    
+    try:
+        contribution.amount = data.get('amount', contribution.amount)
+        contribution.payment_date = data.get('payment_date', contribution.payment_date)
+        contribution.payment_status = data.get('payment_status', contribution.payment_status)
+        
+        db.session.commit()
+        return jsonify({
+            'message': 'Contribution updated successfully',
+            'contribution': {
+                'id': contribution.contribution_id,
+                'member_id': contribution.member_id,
+                'amount': contribution.amount,
+                'payment_date': contribution.payment_date.isoformat() if contribution.payment_date else None,
+                'payment_status': contribution.payment_status,
+                'admin_id': contribution.admin_id
+            }
+        })
+    except Exception as e:
+        db.session.rollback()
+        return jsonify({'message': str(e)}), 500
+
+@contributions_bp.route('/<int:contribution_id>', methods=['DELETE'])
+@jwt_required()
+def delete_contribution(contribution_id):
+    contribution = Contribution.query.get_or_404(contribution_id)
+    try:
+        db.session.delete(contribution)
+        # Note: Do not revert has_paid here, as it might be based on latest payment
+        db.session.commit()
+        return jsonify({'message': 'Contribution deleted successfully'})
+    except Exception as e:
+        db.session.rollback()
+        return jsonify({'message': str(e)}), 500
+
+@contributions_bp.route('/members/adult', methods=['GET'])
+@jwt_required()
+def get_adult_members():
+    from_date = request.args.get('from_date')  # Expected format: 'YYYY-MM-DD'
+    to_date = request.args.get('to_date')      # Expected format: 'YYYY-MM-DD'
+    
+    if from_date and to_date:
+        # Filter contributions by date range
+        try:
+            from datetime import datetime
+            start_date = datetime.strptime(from_date, '%Y-%m-%d').date()
+            end_date = datetime.strptime(to_date, '%Y-%m-%d').date()
+            
+            # Get adult members with their payment status for the specified date range
+            adult_members = db.session.query(Member).filter(Member.age >= 15).all()
+            
+            result = []
+            for member in adult_members:
+                # Check if member has paid in the specified date range
+                has_paid_in_range = db.session.query(Contribution).filter(
+                    Contribution.member_id == member.member_id,
+                    Contribution.payment_date >= start_date,
+                    Contribution.payment_date <= end_date,
+                    Contribution.payment_status == 'Paid'
+                ).first() is not None
+                
+                result.append({
+                    'id': member.member_id,
+                    'full_name': member.full_name,
+                    'age': member.age,
+                    'email': member.email,
+                    'phone_number': member.phone_number,
+                    'address': member.address,
+                    'has_paid': has_paid_in_range
+                })
+            
+            return jsonify(result)
+            
+        except ValueError:
+            return jsonify({'error': 'Invalid date format. Use YYYY-MM-DD'}), 400
+    else:
+        # Return all adult members with current payment status
+        adult_members = Member.query.filter(Member.age >= 15).all()
+        return jsonify([{
+            'id': m.member_id,
+            'full_name': m.full_name,
+            'age': m.age,
+            'email': m.email,
+            'phone_number': m.phone_number,
+            'address': m.address,
+            'has_paid': bool(m.has_paid)
+        } for m in adult_members])
+
+@contributions_bp.route('/summary', methods=['GET'])
+@jwt_required()
+def contribution_summary():
+    total_adults = db.session.query(func.count(Member.member_id)).filter(Member.age >= 15).scalar()
+    paid_count = db.session.query(func.count(Member.member_id)).filter(Member.age >= 15, Member.has_paid == True).scalar()
+    not_paid_count = total_adults - paid_count
+    
+    return jsonify({
+        'total_adults': total_adults,
+        'paid_count': paid_count,
+        'not_paid_count': not_paid_count
+    })
+
+@contributions_bp.route('/config', methods=['GET'])
+@jwt_required()
+def get_payment_config():
+    config = PaymentConfig.query.first()
+    if not config:
+        # Create default config if none exists
+        config = PaymentConfig(cycle_days=30, cycle_unit='days')
+        db.session.add(config)
+        db.session.commit()
+    
+    return jsonify({
+        'cycle_days': config.cycle_days,
+        'cycle_unit': getattr(config, 'cycle_unit', 'days'),
+        'last_reset_date': config.last_reset_date.isoformat() if config.last_reset_date else None
+    })
+
+@contributions_bp.route('/config', methods=['PUT'])
+@jwt_required()
+def update_payment_config():
+    data = request.json
+    if not data:
+        return jsonify({'message': 'No input data provided'}), 400
+    
+    config = PaymentConfig.query.first()
+    if not config:
+        config = PaymentConfig()
+        db.session.add(config)
+    
+    try:
+        config.cycle_days = data.get('cycle_days', config.cycle_days)
+        config.cycle_unit = data.get('cycle_unit', 'days')
+        db.session.commit()
+        
+        return jsonify({
+            'message': f'Payment configuration updated to {config.cycle_days} {config.cycle_unit}',
+            'cycle_days': config.cycle_days,
+            'cycle_unit': config.cycle_unit,
+            'last_reset_date': config.last_reset_date.isoformat() if config.last_reset_date else None
+        })
+    except Exception as e:
+        db.session.rollback()
+        return jsonify({'message': str(e)}), 500
+
+@contributions_bp.route('/reset-cycle', methods=['POST'])
+@jwt_required()
+def reset_payment_cycle():
+    data = request.json or {}
+    reason = data.get('reason', 'Manual Reset')
+    effective_date = data.get('effective_date')
+    notes = data.get('notes', '')
+    
+    try:
+        # Parse effective_date if provided
+        parsed_date = None
+        if effective_date:
+            try:
+                parsed_date = datetime.strptime(effective_date, '%Y-%m-%d').date()
+            except ValueError:
+                return jsonify({'message': 'Invalid date format. Use YYYY-MM-DD'}), 400
+        
+        # Reset all adult members to not paid
+        adult_members = Member.query.filter(Member.age >= 15).all()
+        for member in adult_members:
+            member.has_paid = False
+        
+        # Update config with reset date
+        config = PaymentConfig.query.first()
+        if not config:
+            config = PaymentConfig()
+            db.session.add(config)
+        
+        config.last_reset_date = parsed_date if parsed_date else datetime.utcnow()
+        
+        db.session.commit()
+        
+        return jsonify({
+            'message': f'Payment cycle reset successfully. {len(adult_members)} adult members set to "Not Paid" status.',
+            'reset_count': len(adult_members),
+            'reset_date': config.last_reset_date.isoformat(),
+            'reason': reason,
+            'notes': notes
+        })
+    except Exception as e:
+        db.session.rollback()
+        return jsonify({'message': str(e)}), 500
+
+@contributions_bp.route('/check-reset', methods=['POST'])
+@jwt_required()
+def check_automatic_reset():
+    try:
+        config = PaymentConfig.query.first()
+        if not config:
+            return jsonify({'reset_performed': False, 'message': 'No payment configuration found'})
+        
+        if not config.last_reset_date:
+            # First time setup - perform reset
+            adult_members = Member.query.filter(Member.age >= 15).all()
+            for member in adult_members:
+                member.has_paid = False
+            
+            config.last_reset_date = datetime.utcnow()
+            db.session.commit()
+            
+            return jsonify({
+                'reset_performed': True,
+                'message': f'Initial payment cycle started. {len(adult_members)} adult members set to "Not Paid" status.',
+                'reset_count': len(adult_members)
+            })
+        
+        # Check if cycle time has passed based on unit
+        now = datetime.utcnow()
+        time_since_reset = now - config.last_reset_date
+        cycle_unit = getattr(config, 'cycle_unit', 'days')
+        
+        if cycle_unit == 'minutes':
+            time_passed = time_since_reset.total_seconds() / 60
+            should_reset = time_passed >= config.cycle_days
+            remaining = config.cycle_days - time_passed
+        elif cycle_unit == 'hours':
+            time_passed = time_since_reset.total_seconds() / 3600
+            should_reset = time_passed >= config.cycle_days
+            remaining = config.cycle_days - time_passed
+        else:  # days
+            time_passed = time_since_reset.days
+            should_reset = time_passed >= config.cycle_days
+            remaining = config.cycle_days - time_passed
+        
+        if should_reset:
+            # Time to reset
+            adult_members = Member.query.filter(Member.age >= 15).all()
+            for member in adult_members:
+                member.has_paid = False
+            
+            config.last_reset_date = now
+            db.session.commit()
+            
+            return jsonify({
+                'reset_performed': True,
+                'message': f'Automatic payment cycle reset performed. {len(adult_members)} adult members set to "Not Paid" status after {config.cycle_days} {cycle_unit}.',
+                'reset_count': len(adult_members),
+                'time_passed': time_passed,
+                'cycle_interval': f'{config.cycle_days} {cycle_unit}'
+            })
+        else:
+            return jsonify({
+                'reset_performed': False,
+                'message': f'Next reset in {remaining:.1f} {cycle_unit}',
+                'time_passed': time_passed,
+                'cycle_interval': f'{config.cycle_days} {cycle_unit}'
+            })
+            
+    except Exception as e:
+        return jsonify({'message': str(e)}), 500
+
+@contributions_bp.route('/dashboard', methods=['GET'])
+@jwt_required()
+def get_dashboard_data():
+    try:
+        period = request.args.get('period', 'all')
+        
+        # Calculate date range based on period
+        end_date = datetime.utcnow().date()
+        start_date = None
+        
+        if period == 'current_month':
+            start_date = end_date.replace(day=1)
+        elif period == 'last_month':
+            if end_date.month == 1:
+                start_date = end_date.replace(year=end_date.year-1, month=12, day=1)
+                end_date_temp = end_date.replace(year=end_date.year-1, month=12, day=31)
+            else:
+                start_date = end_date.replace(month=end_date.month-1, day=1)
+                # Get last day of previous month
+                import calendar
+                last_day = calendar.monthrange(end_date.year, end_date.month-1)[1]
+                end_date_temp = end_date.replace(month=end_date.month-1, day=last_day)
+            end_date = end_date_temp
+        elif period == 'last_3_months':
+            start_date = end_date.replace(day=1) - timedelta(days=90)
+        elif period == 'last_6_months':
+            start_date = end_date.replace(day=1) - timedelta(days=180)
+        elif period == 'current_year':
+            start_date = end_date.replace(month=1, day=1)
+        
+        # Basic counts
+        total_adults = db.session.query(func.count(Member.member_id)).filter(Member.age >= 15).scalar()
+        current_paid = db.session.query(func.count(Member.member_id)).filter(
+            Member.age >= 15, Member.has_paid == True
+        ).scalar()
+        current_not_paid = total_adults - current_paid
+        
+        # Historical payment data
+        if start_date:
+            historical_query = db.session.query(func.count(Contribution.contribution_id)).filter(
+                Contribution.payment_date >= start_date,
+                Contribution.payment_date <= end_date,
+                Contribution.payment_status == 'Paid'
+            )
+            revenue_query = db.session.query(func.sum(Contribution.amount)).filter(
+                Contribution.payment_date >= start_date,
+                Contribution.payment_date <= end_date,
+                Contribution.payment_status == 'Paid'
+            )
+        else:
+            historical_query = db.session.query(func.count(Contribution.contribution_id)).filter(
+                Contribution.payment_status == 'Paid'
+            )
+            revenue_query = db.session.query(func.sum(Contribution.amount)).filter(
+                Contribution.payment_status == 'Paid'
+            )
+        
+        historical_paid = historical_query.scalar() or 0
+        total_revenue = revenue_query.scalar() or 0
+        
+        # Property statistics
+        try:
+            total_homes = db.session.query(func.count(Property.property_id)).filter(
+                Property.property_type == 'Home'
+            ).scalar() or 0
+        except Exception as e:
+            print(f"Error fetching homes: {e}")
+            total_homes = 0
+        
+        try:
+            total_farms = db.session.query(func.count(Property.property_id)).filter(
+                Property.property_type == 'Farm'
+            ).scalar() or 0
+        except Exception as e:
+            print(f"Error fetching farms: {e}")
+            total_farms = 0
+        
+        try:
+            total_hectares = db.session.query(func.sum(Property.acre)).filter(
+                Property.property_type == 'Farm'
+            ).scalar() or 0
+        except Exception as e:
+            print(f"Error fetching hectares: {e}")
+            total_hectares = 0
+            
+        # If no properties exist, get total count for debugging
+        total_properties = db.session.query(func.count(Property.property_id)).scalar() or 0
+        print(f"Debug: Total properties: {total_properties}, Homes: {total_homes}, Farms: {total_farms}, Hectares: {total_hectares}")
+        
+        # Recent payments
+        try:
+            recent_payments_query = db.session.query(
+                Contribution, Member.full_name
+            ).join(Member, Contribution.member_id == Member.member_id).filter(
+                Contribution.payment_status == 'Paid'
+            ).order_by(Contribution.payment_date.desc()).limit(10)
+            
+            if start_date:
+                recent_payments_query = recent_payments_query.filter(
+                    Contribution.payment_date >= start_date,
+                    Contribution.payment_date <= end_date
+                )
+            
+            recent_payments_data = recent_payments_query.all()
+            print(f"Debug: Found {len(recent_payments_data)} recent payments")
+            
+        except Exception as e:
+            print(f"Error fetching recent payments: {e}")
+            recent_payments_data = []
+            
+        recent_payments = []
+        
+        for contribution, member_name in recent_payments_data:
+            try:
+                recent_payments.append({
+                    'member_name': member_name,
+                    'amount': float(contribution.amount),
+                    'payment_date': contribution.payment_date.isoformat() if contribution.payment_date else None,
+                    'payment_method': getattr(contribution, 'payment_method', 'Cash'),
+                    'payment_status': contribution.payment_status
+                })
+            except Exception as e:
+                print(f"Error processing payment record: {e}")
+                continue
+                
+        # If no recent payments found, get total contribution count for debugging
+        total_contributions = db.session.query(func.count(Contribution.contribution_id)).scalar() or 0
+        print(f"Debug: Total contributions in DB: {total_contributions}")
+        
+        return jsonify({
+            'totalAdults': total_adults,
+            'currentPaid': current_paid,
+            'currentNotPaid': current_not_paid,
+            'historicalPaid': historical_paid,
+            'totalRevenue': float(total_revenue),
+            'totalHomes': total_homes,
+            'totalFarms': total_farms,
+            'totalHectares': float(total_hectares),
+            'recentPayments': recent_payments,
+            'period': period
+        })
+        
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
