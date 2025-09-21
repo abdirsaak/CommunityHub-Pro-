@@ -46,6 +46,34 @@ function App() {
     }
   }, [])
 
+  const getFirstAvailablePage = (permissions) => {
+    const pageRoutes = [
+      { permission: 'dashboard', route: '/' },
+      { permission: 'members', route: '/members' },
+      { permission: 'properties', route: '/properties' },
+      { permission: 'contributions', route: '/contributions' },
+      { permission: 'communication', route: '/communication' },
+      { permission: 'admin', route: '/admin' }
+    ]
+
+    const userPermissions = permissions ? permissions.split(',').map(p => p.trim()) : []
+    
+    // If user has admin permission, they can access everything, default to dashboard
+    if (userPermissions.includes('admin')) {
+      return '/'
+    }
+    
+    // Find first available page based on permissions
+    for (const page of pageRoutes) {
+      if (userPermissions.includes(page.permission)) {
+        return page.route
+      }
+    }
+    
+    // Fallback to dashboard if no specific permissions found
+    return '/'
+  }
+
   const ProtectedRoute = ({ children, requiredPermission = null }) => {
     if (isLoading) {
       return <div className="flex justify-center items-center h-screen">Loading...</div>
@@ -60,15 +88,9 @@ function App() {
       const permissions = admin.permissions ? admin.permissions.split(',') : []
       
       if (!permissions.includes(requiredPermission) && !permissions.includes('admin')) {
-        return (
-          <div className="flex justify-center items-center h-screen text-red-600">
-            <div className="text-center">
-              <h2 className="text-2xl font-bold mb-2">Access Denied</h2>
-              <p>You don't have permission to access this page.</p>
-              <Navigate to="/" replace />
-            </div>
-          </div>
-        )
+        // Redirect to first available page instead of showing error
+        const firstPage = getFirstAvailablePage(admin.permissions)
+        return <Navigate to={firstPage} replace />
       }
     }
     
@@ -93,14 +115,18 @@ function App() {
           path="/login" 
           element={
             isAuthenticated ? 
-            <Navigate to="/" replace /> : 
+            (() => {
+              const admin = JSON.parse(localStorage.getItem('admin') || '{}')
+              const firstPage = getFirstAvailablePage(admin.permissions)
+              return <Navigate to={firstPage} replace />
+            })() : 
             <Login onLogin={handleLogin} />
           } 
         />
         <Route 
           path="/" 
           element={
-            <ProtectedRoute>
+            <ProtectedRoute requiredPermission="dashboard">
               <Dashboard />
             </ProtectedRoute>
           } 
@@ -153,7 +179,16 @@ function App() {
             </ProtectedRoute>
           } 
         />
-        <Route path="*" element={<Navigate to="/" replace />} />
+        <Route 
+          path="*" 
+          element={
+            (() => {
+              const admin = JSON.parse(localStorage.getItem('admin') || '{}')
+              const firstPage = getFirstAvailablePage(admin.permissions)
+              return <Navigate to={firstPage} replace />
+            })()
+          } 
+        />
       </Routes>
     </Router>
   )
