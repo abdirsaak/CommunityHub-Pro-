@@ -22,6 +22,8 @@ const Members = () => {
   const [viewingMember, setViewingMember] = useState(null)
   const [successMessage, setSuccessMessage] = useState('')
   const [deletingMember, setDeletingMember] = useState(null)
+  const [userPermissions, setUserPermissions] = useState([])
+  const [canWrite, setCanWrite] = useState(false)
 
   const API_BASE_URL = 'http://localhost:5000'
   const FALLBACK_URLS = ['http://localhost:5000']
@@ -62,8 +64,37 @@ const Members = () => {
       return
     }
     console.log('Token found:', token ? 'Yes (length: ' + token.length + ')' : 'No')
+    
+    // Check user permissions
+    checkUserPermissions()
     fetchMembers()
   }, [])
+
+  const checkUserPermissions = async () => {
+    try {
+      const response = await fetch('http://localhost:5000/api/admin/permissions', {
+        headers: { Authorization: `Bearer ${token}` }
+      })
+      if (response.ok) {
+        const data = await response.json()
+        setUserPermissions(data.permissions)
+        
+        // Check if user can write to members
+        const hasWriteAccess = data.permissions.some(p => {
+          if (p === 'admin') return true
+          if (p.includes(':')) {
+            const [page, level] = p.split(':')
+            return page === 'members' && (level === 'write' || level === 'full_access')
+          }
+          return false
+        })
+        setCanWrite(hasWriteAccess)
+        console.log('Members write access:', hasWriteAccess)
+      }
+    } catch (err) {
+      console.error('Failed to fetch permissions:', err)
+    }
+  }
 
   const fetchMembers = async () => {
     try {
@@ -511,13 +542,18 @@ const Members = () => {
           >
             Test Direct Submit
           </button>
-          {!adding && !editingId && (
+          {!adding && !editingId && canWrite && (
             <button
               onClick={() => setAdding(true)}
               className="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-md"
             >
               Add New Member
             </button>
+          )}
+          {!canWrite && (
+            <div className="text-sm text-gray-500 italic">
+              Read-only access: You can view but not modify members
+            </div>
           )}
         </div>
       </div>
@@ -680,18 +716,22 @@ const Members = () => {
                   >
                     👁️ View
                   </button>
-                  <button
-                    onClick={() => handleEdit(member)}
-                    className="text-indigo-600 hover:text-indigo-900"
-                  >
-                    Edit
-                  </button>
-                  <button
-                    onClick={() => handleDelete(member.id)}
-                    className="text-red-600 hover:text-red-900"
-                  >
-                    Delete
-                  </button>
+                  {canWrite && (
+                    <>
+                      <button
+                        onClick={() => handleEdit(member)}
+                        className="text-indigo-600 hover:text-indigo-900"
+                      >
+                        Edit
+                      </button>
+                      <button
+                        onClick={() => handleDelete(member.id)}
+                        className="text-red-600 hover:text-red-900"
+                      >
+                        Delete
+                      </button>
+                    </>
+                  )}
                 </td>
               </tr>
             ))}

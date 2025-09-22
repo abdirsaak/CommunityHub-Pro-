@@ -448,6 +448,7 @@ def get_dashboard_data():
             start_date = end_date.replace(month=1, day=1)
         
         # Basic counts
+        total_members = db.session.query(func.count(Member.member_id)).scalar()
         total_adults = db.session.query(func.count(Member.member_id)).filter(Member.age >= 15).scalar()
         current_paid = db.session.query(func.count(Member.member_id)).filter(
             Member.age >= 15, Member.has_paid == True
@@ -549,6 +550,7 @@ def get_dashboard_data():
         print(f"Debug: Total contributions in DB: {total_contributions}")
         
         return jsonify({
+            'totalMembers': total_members,
             'totalAdults': total_adults,
             'currentPaid': current_paid,
             'currentNotPaid': current_not_paid,

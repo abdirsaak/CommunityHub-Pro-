@@ -11,31 +11,36 @@ const Login = ({ onLogin }) => {
   const API_BASE_URL = 'http://localhost:5000'
 
   const getFirstAvailablePage = (permissions) => {
-    const pageRoutes = [
-      { permission: 'dashboard', route: '/' },
-      { permission: 'members', route: '/members' },
-      { permission: 'properties', route: '/properties' },
-      { permission: 'contributions', route: '/contributions' },
-      { permission: 'communication', route: '/communication' },
-      { permission: 'admin', route: '/admin' }
-    ]
+    // Handle null/undefined/empty permissions gracefully
+    if (!permissions) {
+      console.log('No permissions found, defaulting to profile')
+      return '/profile'
+    }
 
     const userPermissions = permissions.split(',').map(p => p.trim())
     
-    // If user has admin permission, they can access everything, default to dashboard
-    if (userPermissions.includes('admin')) {
+    console.log('Finding first available page for permissions:', userPermissions)
+    
+    // Full access users get dashboard as home
+    if (userPermissions.includes('full_access')) {
+      console.log('Full access user detected, routing to dashboard')
       return '/'
     }
     
-    // Find first available page based on permissions
-    for (const page of pageRoutes) {
-      if (userPermissions.includes(page.permission)) {
-        return page.route
-      }
+    // Write access users get dashboard as home
+    if (userPermissions.includes('write')) {
+      console.log('Write access user detected, routing to dashboard')
+      return '/'
     }
     
-    // Fallback to dashboard if no specific permissions found
-    return '/'
+    // Read access users get dashboard
+    if (userPermissions.includes('read')) {
+      console.log('Read access user detected, routing to dashboard')
+      return '/'
+    }
+    
+    console.log('No matching permission level found, defaulting to profile')
+    return '/profile'
   }
 
   const handleSubmit = async (e) => {
@@ -64,12 +69,19 @@ const Login = ({ onLogin }) => {
       }
       
       const data = await response.json()
-      console.log('Login response:', data)
+      console.log('Login response:', {
+        ...data,
+        access_token: data.access_token ? data.access_token.substring(0, 20) + '...' : undefined
+      })
       
+      // Store authentication data
       localStorage.setItem('token', data.access_token)
       localStorage.setItem('admin', JSON.stringify(data.admin))
       
-      console.log('Token stored:', data.access_token.substring(0, 20) + '...')
+      console.log('Stored admin data:', {
+        storedAdmin: JSON.parse(localStorage.getItem('admin') || '{}'),
+        permissions: data.admin.permissions
+      })
       
       // Call the parent component's login handler
       if (onLogin) {
@@ -77,7 +89,8 @@ const Login = ({ onLogin }) => {
         onLogin()
       }
       
-      // Redirect to first available page based on permissions
+      // Determine redirect target and log
+      console.log('Determining redirect page with permissions:', data.admin.permissions)
       const firstPage = getFirstAvailablePage(data.admin.permissions || '')
       console.log('Redirecting to:', firstPage)
       navigate(firstPage)

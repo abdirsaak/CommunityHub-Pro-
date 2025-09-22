@@ -19,6 +19,13 @@ def login():
     
     admin = Admin.query.filter_by(username=username).first()
     if admin and admin.check_password(password):
+        # If is_main_admin is True, add 'admin' to permissions if not already present
+        permissions = admin.permissions.split(',')
+        if admin.is_main_admin and 'admin' not in permissions:
+            permissions.append('admin')
+            admin.permissions = ','.join(permissions)
+            db.session.commit()
+
         access_token = create_access_token(identity=str(admin.admin_id), additional_claims={'permissions': admin.permissions})
         return jsonify({
             'access_token': access_token,
@@ -27,7 +34,8 @@ def login():
                 'username': admin.username,
                 'full_name': admin.full_name,
                 'email': admin.email,
-                'permissions': admin.permissions
+                'permissions': admin.permissions,
+                'is_main_admin': admin.is_main_admin
             }
         })
     return jsonify({'message': 'Invalid username or password'}), 401
@@ -39,6 +47,13 @@ def get_profile():
     admin = Admin.query.get(admin_id)
     if not admin:
         return jsonify({'message': 'Admin not found'}), 404
+        
+    # Create a new access token with updated permissions
+    new_access_token = create_access_token(
+        identity=str(admin.admin_id), 
+        additional_claims={'permissions': admin.permissions}
+    )
+    
     return jsonify({
         'admin': {
             'id': admin.admin_id,
@@ -46,7 +61,8 @@ def get_profile():
             'full_name': admin.full_name,
             'email': admin.email,
             'permissions': admin.permissions
-        }
+        },
+        'access_token': new_access_token
     })
 
 @auth_bp.route('/profile', methods=['PUT'])
@@ -69,6 +85,13 @@ def update_profile():
             admin.permissions = data['permissions']
         
         db.session.commit()
+        
+        # Create a new access token with the updated permissions
+        new_access_token = create_access_token(
+            identity=str(admin.admin_id),
+            additional_claims={'permissions': admin.permissions}
+        )
+        
         return jsonify({
             'message': 'Profile updated successfully',
             'admin': {
@@ -77,7 +100,8 @@ def update_profile():
                 'full_name': admin.full_name,
                 'email': admin.email,
                 'permissions': admin.permissions
-            }
+            },
+            'access_token': new_access_token  # Include the new token in the response
         })
     except Exception as e:
         db.session.rollback()

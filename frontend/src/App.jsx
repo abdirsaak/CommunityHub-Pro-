@@ -47,31 +47,41 @@ function App() {
   }, [])
 
   const getFirstAvailablePage = (permissions) => {
-    const pageRoutes = [
-      { permission: 'dashboard', route: '/' },
-      { permission: 'members', route: '/members' },
-      { permission: 'properties', route: '/properties' },
-      { permission: 'contributions', route: '/contributions' },
-      { permission: 'communication', route: '/communication' },
-      { permission: 'admin', route: '/admin' }
-    ]
+    // Handle null/undefined/empty permissions gracefully
+    if (!permissions) {
+      console.log('No permissions found, defaulting to profile')
+      return '/profile'
+    }
 
-    const userPermissions = permissions ? permissions.split(',').map(p => p.trim()) : []
+    const userPermissions = permissions.split(',').map(p => p.trim())
     
-    // If user has admin permission, they can access everything, default to dashboard
-    if (userPermissions.includes('admin')) {
+    console.log('Finding first available page for permissions:', userPermissions)
+    
+    // Check for admin permission (full access to everything)
+    if (userPermissions.some(p => p === 'admin' || p.startsWith('admin:'))) {
+      console.log('Admin access detected, routing to dashboard')
       return '/'
     }
     
-    // Find first available page based on permissions
-    for (const page of pageRoutes) {
-      if (userPermissions.includes(page.permission)) {
-        return page.route
+    // Priority order for first page: dashboard > members > properties > contributions > communication
+    const pageOrder = ['dashboard', 'members', 'properties', 'contributions', 'communication']
+    
+    for (const page of pageOrder) {
+      // Check if user has any permission for this page (read, write, or full_access)
+      if (userPermissions.some(p => {
+        if (p.includes(':')) {
+          const [pageName, level] = p.split(':')
+          return pageName === page && level !== 'none'
+        }
+        return p === page
+      })) {
+        console.log(`First available page found: /${page === 'dashboard' ? '' : page}`)
+        return page === 'dashboard' ? '/' : `/${page}`
       }
     }
     
-    // Fallback to dashboard if no specific permissions found
-    return '/'
+    console.log('No page permissions found, defaulting to profile')
+    return '/profile'
   }
 
   const ProtectedRoute = ({ children, requiredPermission = null }) => {
@@ -85,13 +95,41 @@ function App() {
     // If a specific permission is required, check it
     if (requiredPermission) {
       const admin = JSON.parse(localStorage.getItem('admin') || '{}')
-      const permissions = admin.permissions ? admin.permissions.split(',') : []
+      const permissions = admin.permissions ? admin.permissions.split(',').map(p => p.trim()) : []
       
-      if (!permissions.includes(requiredPermission) && !permissions.includes('admin')) {
-        // Redirect to first available page instead of showing error
-        const firstPage = getFirstAvailablePage(admin.permissions)
-        return <Navigate to={firstPage} replace />
+      // Debug logging
+      console.log('Checking permissions:', {
+        requiredPermission,
+        userPermissions: permissions
+      })
+
+      // Helper function to check if user has permission for a page
+      const hasPagePermission = (page) => {
+        // Check for admin permission (full access)
+        if (permissions.some(p => p === 'admin' || p.startsWith('admin:'))) {
+          return true
+        }
+        
+        // Check for page-specific permissions in page:level format
+        return permissions.some(p => {
+          if (p.includes(':')) {
+            const [permPage, level] = p.split(':')
+            return permPage === page && level !== 'none'
+          }
+          // Handle old format permissions
+          return p === page
+        })
       }
+
+      // Check if user has permission for the required page
+      if (hasPagePermission(requiredPermission)) {
+        console.log(`Access granted to ${requiredPermission}`)
+        return children
+      }
+
+      console.log('Permission denied, redirecting to first available page')
+      const firstPage = getFirstAvailablePage(admin.permissions)
+      return <Navigate to={firstPage} replace />
     }
     
     return children

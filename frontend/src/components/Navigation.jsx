@@ -28,9 +28,32 @@ const Navigation = ({ onLogout }) => {
     }
   }, [])
 
+  // Debug: Log permissions for troubleshooting
+  useEffect(() => {
+    if (permissions.length > 0) {
+      console.log('Current permissions:', permissions)
+      console.log('hasPermission("members"):', hasPermission('members'))
+      console.log('hasPermission("dashboard"):', hasPermission('dashboard'))
+      console.log('hasPermission("admin"):', hasPermission('admin'))
+    }
+  }, [])
+
   // Check if user has permission for a specific page
-  const hasPermission = (permission) => {
-    return permissions.includes(permission) || permissions.includes('admin')
+  const hasPermission = (page) => {
+    // Check if user has admin permission (full access)
+    if (permissions.some(perm => perm === 'admin' || perm.includes('admin:'))) {
+      return true
+    }
+    
+    // Check for page-specific permissions in page:level format
+    return permissions.some(perm => {
+      if (perm.includes(':')) {
+        const [permPage, level] = perm.split(':')
+        return permPage === page && level !== 'none'
+      }
+      // Handle old format permissions
+      return perm === page
+    })
   }
 
   const handleLogout = () => {

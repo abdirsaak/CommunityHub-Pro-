@@ -21,13 +21,42 @@ const Properties = () => {
   const [viewingProperty, setViewingProperty] = useState(null)
   const [deletingProperty, setDeletingProperty] = useState(null)
   const [successMessage, setSuccessMessage] = useState('')
+  const [userPermissions, setUserPermissions] = useState([])
+  const [canWrite, setCanWrite] = useState(false)
 
   const token = localStorage.getItem('token')
 
   useEffect(() => {
+    checkUserPermissions()
     fetchProperties()
     fetchMembers()
   }, [])
+
+  const checkUserPermissions = async () => {
+    try {
+      const response = await fetch('http://localhost:5000/api/admin/permissions', {
+        headers: { Authorization: `Bearer ${token}` }
+      })
+      if (response.ok) {
+        const data = await response.json()
+        setUserPermissions(data.permissions)
+        
+        // Check if user can write to properties
+        const hasWriteAccess = data.permissions.some(p => {
+          if (p === 'admin') return true
+          if (p.includes(':')) {
+            const [page, level] = p.split(':')
+            return page === 'properties' && (level === 'write' || level === 'full_access')
+          }
+          return false
+        })
+        setCanWrite(hasWriteAccess)
+        console.log('Properties write access:', hasWriteAccess)
+      }
+    } catch (err) {
+      console.error('Failed to fetch permissions:', err)
+    }
+  }
 
   const fetchProperties = async () => {
     try {
@@ -216,13 +245,18 @@ const Properties = () => {
     <div className="max-w-7xl mx-auto py-6 px-4 sm:px-6 lg:px-8">
       <div className="flex justify-between items-center mb-6">
         <h1 className="text-3xl font-bold text-gray-900">Properties Management</h1>
-        {!adding && !editingId && (
+        {!adding && !editingId && canWrite && (
           <button
             onClick={() => setAdding(true)}
             className="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-md"
           >
             Add New Property
           </button>
+        )}
+        {!canWrite && (
+          <div className="text-sm text-gray-500 italic">
+            Read-only access: You can view but not modify properties
+          </div>
         )}
       </div>
 
@@ -427,18 +461,22 @@ const Properties = () => {
                   >
                     👁️ View
                   </button>
-                  <button
-                    onClick={() => handleEdit(property)}
-                    className="text-indigo-600 hover:text-indigo-900"
-                  >
-                    Edit
-                  </button>
-                  <button
-                    onClick={() => handleDelete(property.id)}
-                    className="text-red-600 hover:text-red-900"
-                  >
-                    Delete
-                  </button>
+                  {canWrite && (
+                    <>
+                      <button
+                        onClick={() => handleEdit(property)}
+                        className="text-indigo-600 hover:text-indigo-900"
+                      >
+                        Edit
+                      </button>
+                      <button
+                        onClick={() => handleDelete(property.id)}
+                        className="text-red-600 hover:text-red-900"
+                      >
+                        Delete
+                      </button>
+                    </>
+                  )}
                 </td>
               </tr>
             ))}
@@ -533,15 +571,17 @@ const Properties = () => {
             </div>
             
             <div className="mt-6 flex justify-end space-x-3">
-              <button
-                onClick={() => {
-                  setViewingProperty(null)
-                  handleEdit(viewingProperty)
-                }}
-                className="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-md"
-              >
-                Edit Property
-              </button>
+              {canWrite && (
+                <button
+                  onClick={() => {
+                    setViewingProperty(null)
+                    handleEdit(viewingProperty)
+                  }}
+                  className="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-md"
+                >
+                  Edit Property
+                </button>
+              )}
               <button
                 onClick={() => setViewingProperty(null)}
                 className="bg-gray-300 hover:bg-gray-400 text-gray-800 px-4 py-2 rounded-md"

@@ -3,12 +3,10 @@ import { useNavigate } from 'react-router-dom'
 
 const Profile = () => {
   const [admin, setAdmin] = useState(null)
-  const [currentPermissions, setCurrentPermissions] = useState([])
   const [formData, setFormData] = useState({
     full_name: '',
     email: '',
-    password: '',
-    permissions: ''
+    password: ''
   })
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
@@ -20,23 +18,7 @@ const Profile = () => {
 
   useEffect(() => {
     fetchProfile()
-    fetchCurrentPermissions()
   }, [])
-
-  const fetchCurrentPermissions = async () => {
-    try {
-      const response = await fetch('http://localhost:5000/api/admin/permissions', {
-        headers: { Authorization: `Bearer ${token}` }
-      })
-      
-      if (response.ok) {
-        const data = await response.json()
-        setCurrentPermissions(data.permissions || [])
-      }
-    } catch (err) {
-      console.error('Failed to fetch current permissions:', err)
-    }
-  }
 
   const fetchProfile = async () => {
     try {
@@ -104,8 +86,14 @@ const Profile = () => {
       
       const data = await response.json()
       setAdmin(data.admin)
-      setSuccess('Profile updated successfully')
-      setTimeout(() => setSuccess(''), 3000)
+      
+      // Update admin info in localStorage with new permissions
+      const currentAdmin = JSON.parse(localStorage.getItem('admin') || '{}')
+      const updatedAdmin = { ...currentAdmin, ...data.admin }
+      localStorage.setItem('admin', JSON.stringify(updatedAdmin))
+      
+      setSuccess('Profile updated successfully. Please log out and log in again for permission changes to take effect.')
+      setTimeout(() => setSuccess(''), 5000)
     } catch (err) {
       setError(err.message || 'Failed to update profile')
     } finally {
@@ -182,21 +170,6 @@ const Profile = () => {
               onChange={handleInputChange}
             />
           </div>
-          {currentPermissions.includes('admin') && (
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">Permissions</label>
-              <select
-                name="permissions"
-                className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
-                value={formData.permissions}
-                onChange={handleInputChange}
-              >
-                <option value="read">Read Only</option>
-                <option value="read,write">Read & Write</option>
-                <option value="read,write,delete">Full Access</option>
-              </select>
-            </div>
-          )}
           <button
             type="submit"
             disabled={updating}

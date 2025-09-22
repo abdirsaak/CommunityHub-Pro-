@@ -5,17 +5,29 @@ from app.config import bcrypt
 
 admin_bp = Blueprint('admin', __name__, url_prefix='/api/admin')
 
-def check_permission(required_permission):
-    """Check if current admin has required permission"""
+def check_permission(required_page, required_level='read'):
+    """Check if current admin has required permission level for a page"""
     def decorator(f):
         def decorated_function(*args, **kwargs):
             claims = get_jwt()
             permissions = claims.get('permissions', '').split(',')
-            # Clean up permissions and check
-            cleaned_permissions = [p.strip() for p in permissions if p.strip()]
-            if required_permission not in cleaned_permissions and 'admin' not in cleaned_permissions:
-                return jsonify({'message': 'Insufficient permissions'}), 403
-            return f(*args, **kwargs)
+            
+            # First check if user has full_access
+            for perm in permissions:
+                if 'full_access' in perm:
+                    return f(*args, **kwargs)
+            
+            # Check specific page permissions
+            for perm in permissions:
+                if ':' in perm:
+                    page, level = perm.split(':')
+                    if page == required_page:
+                        # Check permission level hierarchy
+                        if level == 'full_access' or (level == 'write' and required_level != 'full_access') or (level == 'read' and required_level == 'read'):
+                            return f(*args, **kwargs)
+                
+            return jsonify({'message': f'Insufficient permissions. Required: {required_page}:{required_level}'}), 403
+            
         decorated_function.__name__ = f.__name__
         return decorated_function
     return decorator
@@ -30,7 +42,8 @@ def list_admins():
         admin_list = []
         for admin in admins:
             admin_list.append({
-                'id': admin.admin_id,
+                'admin_id': admin.admin_id,
+                'id': admin.admin_id,  # Add id field for consistency
                 'username': admin.username,
                 'full_name': admin.full_name,
                 'email': admin.email,
@@ -42,12 +55,16 @@ def list_admins():
 
 @admin_bp.route('/create', methods=['POST'])
 @jwt_required()
-@check_permission('admin')
+@check_permission('admin', 'full_access')
 def create_admin():
-    """Create a new sub-admin"""
+    """Create a new sub-admin with page-specific permissions"""
     data = request.json
     if not data:
         return jsonify({'message': 'No input data provided'}), 400
+        
+    required_fields = ['username', 'password', 'full_name', 'email']
+    if not all(field in data for field in required_fields):
+        return jsonify({'message': 'Missing required fields'}), 400
     
     required_fields = ['username', 'password', 'full_name', 'email', 'permissions']
     for field in required_fields:
@@ -79,6 +96,7 @@ def create_admin():
         return jsonify({
             'message': 'Admin created successfully',
             'admin': {
+                'admin_id': new_admin.admin_id,
                 'id': new_admin.admin_id,
                 'username': new_admin.username,
                 'full_name': new_admin.full_name,
@@ -137,6 +155,7 @@ def update_admin(admin_id):
         return jsonify({
             'message': 'Admin updated successfully',
             'admin': {
+                'admin_id': admin.admin_id,
                 'id': admin.admin_id,
                 'username': admin.username,
                 'full_name': admin.full_name,
@@ -151,7 +170,7 @@ def update_admin(admin_id):
 
 @admin_bp.route('/<int:admin_id>', methods=['DELETE'])
 @jwt_required()
-@check_permission('admin')
+@check_permission('admin', 'full_access')
 def delete_admin(admin_id):
     """Delete an admin"""
     try:
@@ -179,6 +198,8 @@ def get_current_permissions():
         claims = get_jwt()
         permissions_str = claims.get('permissions', '')
         permissions = [p.strip() for p in permissions_str.split(',') if p.strip()]
+        print(f"Debug - Raw permissions: {permissions_str}")
+        print(f"Debug - Parsed permissions: {permissions}")
         return jsonify({'permissions': permissions})
     except Exception as e:
         return jsonify({'message': str(e)}), 500

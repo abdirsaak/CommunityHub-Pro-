@@ -9,10 +9,29 @@ class Admin(db.Model):
     password_hash = db.Column(db.String(255), nullable=False)
     full_name = db.Column(db.String(100), nullable=False)
     email = db.Column(db.String(100), unique=True, nullable=False)
-    permissions = db.Column(db.String(255), default='read,write')
+    permissions = db.Column(db.String(255), default='dashboard:read,members:read,properties:read')
     is_main_admin = db.Column(db.Boolean, default=False)
     
     contributions = db.relationship('Contribution', backref='admin', lazy=True)
+    
+    def has_permission(self, page, level='read'):
+        """Check if admin has specific permission level for a page"""
+        if self.is_main_admin:
+            return True
+            
+        permissions = self.permissions.split(',')
+        for perm in permissions:
+            if ':' in perm:
+                p_page, p_level = perm.split(':')
+                if p_page == page:
+                    # Check permission level hierarchy
+                    if p_level == 'full_access':
+                        return True
+                    if p_level == 'write' and level != 'full_access':
+                        return True
+                    if p_level == 'read' and level == 'read':
+                        return True
+        return False
 
     def set_password(self, password):
         self.password_hash = bcrypt.generate_password_hash(password).decode('utf-8')
