@@ -606,17 +606,7 @@ const Members = () => {
                   <img src={imagePreview} alt="Preview" className="w-32 h-32 object-cover rounded" />
                 </div>
               )}
-            </div>
-            <div className="flex items-center">
-              <input
-                type="checkbox"
-                name="has_paid"
-                checked={formData.has_paid}
-                onChange={handleInputChange}
-                className="h-4 w-4 text-blue-600 focus:ring-blue-500 border-gray-300 rounded"
-              />
-              <label className="ml-2 block text-sm text-gray-900">Has Paid</label>
-            </div>
+              </div>
             <div className="md:col-span-2 flex space-x-3">
               <button
                 type="submit"

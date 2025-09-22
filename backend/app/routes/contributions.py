@@ -189,18 +189,39 @@ def get_adult_members():
             start_date = datetime.strptime(from_date, '%Y-%m-%d').date()
             end_date = datetime.strptime(to_date, '%Y-%m-%d').date()
             
+            from datetime import datetime, timedelta
             # Get adult members with their payment status for the specified date range
             adult_members = db.session.query(Member).filter(Member.age >= 15).all()
             
+            # Get payment config
+            config = db.session.query(PaymentConfig).first()
+            if not config:
+                config = PaymentConfig(cycle_days=30, cycle_unit='days')
+            
+            # Calculate cycle period
+            now = datetime.utcnow()
+            cycle_start = now - timedelta(days=config.cycle_days)
+            
             result = []
             for member in adult_members:
-                # Check if member has paid in the specified date range
+                # Check if member has paid in current cycle
+                latest_payment = db.session.query(Contribution).filter(
+                    Contribution.member_id == member.member_id,
+                    Contribution.payment_date >= cycle_start,
+                    Contribution.payment_status == 'Paid'
+                ).order_by(Contribution.payment_date.desc()).first()
+                
+                # Check if the payment also falls within the selected date range
+                end_date_inclusive = end_date + timedelta(days=1)
                 has_paid_in_range = db.session.query(Contribution).filter(
                     Contribution.member_id == member.member_id,
                     Contribution.payment_date >= start_date,
-                    Contribution.payment_date <= end_date,
+                    Contribution.payment_date < end_date_inclusive,
                     Contribution.payment_status == 'Paid'
                 ).first() is not None
+
+                # Member is considered paid if they have paid in the current cycle
+                is_paid = latest_payment is not None
                 
                 result.append({
                     'id': member.member_id,
@@ -209,7 +230,7 @@ def get_adult_members():
                     'email': member.email,
                     'phone_number': member.phone_number,
                     'address': member.address,
-                    'has_paid': has_paid_in_range
+                    'has_paid': is_paid
                 })
             
             return jsonify(result)
@@ -485,20 +506,22 @@ def get_dashboard_data():
         total_properties = db.session.query(func.count(Property.property_id)).scalar() or 0
         print(f"Debug: Total properties: {total_properties}, Homes: {total_homes}, Farms: {total_farms}, Hectares: {total_hectares}")
         
-        # Recent payments
+            # Recent payments
         try:
             recent_payments_query = db.session.query(
                 Contribution, Member.full_name
             ).join(Member, Contribution.member_id == Member.member_id).filter(
                 Contribution.payment_status == 'Paid'
-            ).order_by(Contribution.payment_date.desc()).limit(10)
+            ).order_by(Contribution.payment_date.desc())
             
-            if start_date:
+            if period in ['current_month', 'last_month', 'last_3_months', 'last_6_months', 'current_year'] and start_date:
                 recent_payments_query = recent_payments_query.filter(
                     Contribution.payment_date >= start_date,
                     Contribution.payment_date <= end_date
                 )
             
+            # Always limit to 10 most recent payments after applying date filter
+            recent_payments_query = recent_payments_query.limit(10)
             recent_payments_data = recent_payments_query.all()
             print(f"Debug: Found {len(recent_payments_data)} recent payments")
             
