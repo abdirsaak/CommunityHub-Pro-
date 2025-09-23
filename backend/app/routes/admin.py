@@ -47,7 +47,8 @@ def list_admins():
                 'username': admin.username,
                 'full_name': admin.full_name,
                 'email': admin.email,
-                'permissions': admin.permissions
+                'permissions': admin.permissions,
+                'is_main_admin': admin.is_main_admin
             })
         return jsonify({'admins': admin_list})
     except Exception as e:
@@ -121,6 +122,10 @@ def update_admin(admin_id):
     try:
         admin = Admin.query.get_or_404(admin_id)
         
+        # Prevent updating the main admin
+        if admin.is_main_admin:
+            return jsonify({'message': 'Cannot modify the main administrator account'}), 403
+        
         if 'username' in data:
             # Check if new username already exists (excluding current admin)
             existing = Admin.query.filter(
@@ -181,6 +186,11 @@ def delete_admin(admin_id):
             return jsonify({'message': 'Cannot delete your own account'}), 400
         
         admin = Admin.query.get_or_404(admin_id)
+        
+        # Prevent deleting the main admin
+        if admin.is_main_admin:
+            return jsonify({'message': 'Cannot delete the main administrator account'}), 403
+            
         db.session.delete(admin)
         db.session.commit()
         

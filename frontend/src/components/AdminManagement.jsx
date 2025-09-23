@@ -412,25 +412,48 @@ const AdminManagement = () => {
           <tbody className="bg-white divide-y divide-gray-200">
             {admins.map(admin => (
               <tr key={admin.admin_id}>
-                <td className="px-6 py-4 whitespace-nowrap">{admin.full_name}</td>
+                <td className="px-6 py-4 whitespace-nowrap">
+                  {admin.full_name}
+                  {admin.is_main_admin && (
+                    <span className="ml-2 inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-blue-100 text-blue-800">
+                      Main Admin
+                    </span>
+                  )}
+                </td>
                 <td className="px-6 py-4 whitespace-nowrap">{admin.username}</td>
                 <td className="px-6 py-4 whitespace-nowrap">{admin.email}</td>
                 <td className="px-6 py-4">
-                  <div className="text-sm text-gray-900">{formatPermissions(admin.permissions)}</div>
+                  <div className="text-sm text-gray-900">
+                    {admin.is_main_admin ? (
+                      <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-green-100 text-green-800">
+                        Full System Access
+                      </span>
+                    ) : (
+                      formatPermissions(admin.permissions)
+                    )}
+                  </div>
                 </td>
                 <td className="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
-                  <button 
-                    onClick={() => handleEdit(admin)}
-                    className="text-indigo-600 hover:text-indigo-900 mr-3"
-                  >
-                    Edit
-                  </button>
-                  <button 
-                    onClick={() => handleDelete(admin)}
-                    className="text-red-600 hover:text-red-900"
-                  >
-                    Delete
-                  </button>
+                  {!admin.is_main_admin ? (
+                    <>
+                      <button 
+                        onClick={() => handleEdit(admin)}
+                        className="text-indigo-600 hover:text-indigo-900 mr-3"
+                      >
+                        Edit
+                      </button>
+                      <button 
+                        onClick={() => handleDelete(admin)}
+                        className="text-red-600 hover:text-red-900"
+                      >
+                        Delete
+                      </button>
+                    </>
+                  ) : (
+                    <span className="text-gray-500 italic text-sm">
+                      Main Administrator
+                    </span>
+                  )}
                 </td>
               </tr>
             ))}
