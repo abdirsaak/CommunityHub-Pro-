@@ -106,6 +106,9 @@ const Contributions = () => {
     toDate: '',
     enabled: false
   })
+  const [paymentAmounts, setPaymentAmounts] = useState([])
+  const [showAmountSettings, setShowAmountSettings] = useState(false)
+  const [amountForm, setAmountForm] = useState({ amount: '', description: '', is_default: false })
 
   const token = localStorage.getItem('token')
 
@@ -113,6 +116,7 @@ const Contributions = () => {
     fetchPaymentConfig()
     fetchSummary()
     fetchAdults()
+    fetchPaymentAmounts()
     
     // Set up automatic checking every 30 seconds
     const interval = setInterval(() => {
@@ -168,11 +172,33 @@ const Contributions = () => {
     }
   }
 
+  const fetchPaymentAmounts = async () => {
+    try {
+      const response = await axios.get('http://localhost:5000/api/contributions/payment-amounts', {
+        headers: { Authorization: `Bearer ${token}` }
+      })
+      setPaymentAmounts(response.data)
+      
+      // Set default amount if available
+      const defaultAmount = response.data.find(pa => pa.is_default)
+      if (defaultAmount) {
+        setPaymentForm(prev => ({ ...prev, amount: defaultAmount.amount }))
+      }
+    } catch (err) {
+      console.error('Failed to fetch payment amounts:', err)
+    }
+  }
+
   const handlePay = async (memberId) => {
     const member = adults.find(m => m.id === memberId)
     setSelectedMember(member)
+    
+    // Set default amount from payment amounts
+    const defaultAmount = paymentAmounts.find(pa => pa.is_default)
+    const initialAmount = defaultAmount ? defaultAmount.amount : (paymentAmounts.length > 0 ? paymentAmounts[0].amount : 100)
+    
     setPaymentForm({
-      amount: 100,
+      amount: initialAmount,
       payment_date: new Date().toISOString().split('T')[0],
       payment_method: 'Cash',
       notes: ''
@@ -260,6 +286,72 @@ const Contributions = () => {
     }
   }
 
+  const addPaymentAmount = async () => {
+    if (!amountForm.amount || !amountForm.description) {
+      setError('Amount and description are required')
+      setTimeout(() => setError(''), 3000)
+      return
+    }
+
+    // Convert amount to number if it's a string
+    const amountValue = typeof amountForm.amount === 'string' ? parseFloat(amountForm.amount) : amountForm.amount;
+    
+    // Validate that amount is a valid number
+    if (isNaN(amountValue) || amountValue <= 0) {
+      setError('Amount must be a valid number greater than 0')
+      setTimeout(() => setError(''), 3000)
+      return
+    }
+
+    try {
+      // Ensure amount is a number
+      const payload = {
+        ...amountForm,
+        amount: amountValue
+      };
+      
+      await axios.post('http://localhost:5000/api/contributions/payment-amounts', payload, {
+        headers: { Authorization: `Bearer ${token}` }
+      })
+      setSuccess('Payment amount added successfully')
+      setAmountForm({ amount: '', description: '', is_default: false })
+      fetchPaymentAmounts()
+      setTimeout(() => setSuccess(''), 3000)
+    } catch (err) {
+      setError('Failed to add payment amount')
+      setTimeout(() => setError(''), 3000)
+    }
+  }
+
+  const deletePaymentAmount = async (amountId) => {
+    try {
+      await axios.delete(`http://localhost:5000/api/contributions/payment-amounts/${amountId}`, {
+        headers: { Authorization: `Bearer ${token}` }
+      })
+      setSuccess('Payment amount deleted successfully')
+      fetchPaymentAmounts()
+      setTimeout(() => setSuccess(''), 3000)
+    } catch (err) {
+      setError('Failed to delete payment amount')
+      setTimeout(() => setError(''), 3000)
+    }
+  }
+
+  const setDefaultPaymentAmount = async (amountId) => {
+    try {
+      await axios.put(`http://localhost:5000/api/contributions/payment-amounts/${amountId}`, 
+        { is_default: true }, 
+        { headers: { Authorization: `Bearer ${token}` } }
+      )
+      setSuccess('Default payment amount updated successfully')
+      fetchPaymentAmounts()
+      setTimeout(() => setSuccess(''), 3000)
+    } catch (err) {
+      setError('Failed to update default payment amount')
+      setTimeout(() => setError(''), 3000)
+    }
+  }
+
   const calculateTimeRemaining = () => {
     if (!paymentConfig.last_reset_date) {
       setTimeRemaining('No reset configured')
@@ -334,7 +426,7 @@ const Contributions = () => {
 
   return (
     <div className="max-w-7xl mx-auto py-6 px-4 sm:px-6 lg:px-8">
-      <div className="flex justify-between items-center mb-6">
+        <div className="flex justify-between items-center mb-6">
         <h1 className="text-3xl font-bold text-gray-900">Contribution Management</h1>
         <div className="flex items-center space-x-3">
           {paymentConfig.last_reset_date && (
@@ -344,6 +436,12 @@ const Contributions = () => {
               </span>
             </div>
           )}
+          <button
+            onClick={() => setShowAmountSettings(!showAmountSettings)}
+            className="bg-purple-600 hover:bg-purple-700 text-white px-4 py-2 rounded-md text-sm"
+          >
+            💰 Payment Amounts
+          </button>
           <button
             onClick={() => setShowConfig(!showConfig)}
             className="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-md text-sm"
@@ -359,95 +457,246 @@ const Contributions = () => {
         </div>
       </div>
 
-      {/* Payment Configuration Panel */}
+      {/* Payment Configuration Modal */}
       {showConfig && (
-        <div className="bg-white shadow rounded-lg p-6 mb-6">
-          <h2 className="text-xl font-semibold mb-4">Payment Cycle Configuration</h2>
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-2">
-                Payment Cycle Interval
-              </label>
-              <div className="flex gap-2">
-                <input
-                  type="number"
-                  min="1"
-                  max="365"
-                  value={newCycleDays}
-                  onChange={(e) => setNewCycleDays(parseInt(e.target.value))}
-                  className="flex-1 px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
-                  placeholder="Enter interval"
-                />
-                <select
-                  value={cycleUnit}
-                  onChange={(e) => setCycleUnit(e.target.value)}
-                  className="px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
-                >
-                  <option value="minutes">Minutes</option>
-                  <option value="hours">Hours</option>
-                  <option value="days">Days</option>
-                </select>
-              </div>
-              <p className="text-xs text-gray-500 mt-1">
-                For testing, use minutes (e.g., 2 minutes). For production, use days (e.g., 30 days).
-              </p>
+        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+          <div className="bg-white rounded-lg p-6 w-full max-w-2xl mx-4 max-h-[90vh] overflow-y-auto">
+            <div className="flex justify-between items-center mb-4">
+              <h2 className="text-xl font-semibold">Payment Cycle Configuration</h2>
+              <button
+                onClick={() => {
+                  setShowConfig(false)
+                  setNewCycleDays(paymentConfig.cycle_days)
+                }}
+                className="text-gray-400 hover:text-gray-600"
+              >
+                <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+                </svg>
+              </button>
             </div>
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-2">
-                Current Configuration
-              </label>
-              <div className="bg-gray-50 p-3 rounded-md">
-                <p className="text-sm text-gray-700">
-                  <span className="font-medium">Cycle:</span> {paymentConfig.cycle_days} {paymentConfig.cycle_unit || 'days'}
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-2">
+                  Payment Cycle Interval
+                </label>
+                <div className="flex gap-2">
+                  <input
+                    type="number"
+                    min="1"
+                    max="365"
+                    value={newCycleDays}
+                    onChange={(e) => setNewCycleDays(parseInt(e.target.value))}
+                    className="flex-1 px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+                    placeholder="Enter interval"
+                  />
+                  <select
+                    value={cycleUnit}
+                    onChange={(e) => setCycleUnit(e.target.value)}
+                    className="px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  >
+                    <option value="minutes">Minutes</option>
+                    <option value="hours">Hours</option>
+                    <option value="days">Days</option>
+                  </select>
+                </div>
+                <p className="text-xs text-gray-500 mt-1">
+                  For testing, use minutes (e.g., 2 minutes). For production, use days (e.g., 30 days).
                 </p>
-                <p className="text-sm text-gray-700">
-                  <span className="font-medium">Last Reset:</span>{' '}
-                  {paymentConfig.last_reset_date
-                    ? new Date(paymentConfig.last_reset_date).toLocaleString()
-                    : 'Never'
-                  }
-                </p>
-                {paymentConfig.last_reset_date && (
+              </div>
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-2">
+                  Current Configuration
+                </label>
+                <div className="bg-gray-50 p-3 rounded-md">
                   <p className="text-sm text-gray-700">
-                    <span className="font-medium">Next Reset:</span>{' '}
-                    {(() => {
-                      const lastReset = new Date(paymentConfig.last_reset_date);
-                      const unit = paymentConfig.cycle_unit || 'days';
-                      const interval = paymentConfig.cycle_days;
-                      let nextReset;
-                      
-                      if (unit === 'minutes') {
-                        nextReset = new Date(lastReset.getTime() + interval * 60 * 1000);
-                      } else if (unit === 'hours') {
-                        nextReset = new Date(lastReset.getTime() + interval * 60 * 60 * 1000);
-                      } else {
-                        nextReset = new Date(lastReset.getTime() + interval * 24 * 60 * 60 * 1000);
-                      }
-                      
-                      return nextReset.toLocaleString();
-                    })()
+                    <span className="font-medium">Cycle:</span> {paymentConfig.cycle_days} {paymentConfig.cycle_unit || 'days'}
+                  </p>
+                  <p className="text-sm text-gray-700">
+                    <span className="font-medium">Last Reset:</span>{' '}
+                    {paymentConfig.last_reset_date
+                      ? new Date(paymentConfig.last_reset_date).toLocaleString()
+                      : 'Never'
                     }
                   </p>
-                )}
+                  {paymentConfig.last_reset_date && (
+                    <p className="text-sm text-gray-700">
+                      <span className="font-medium">Next Reset:</span>{' '}
+                      {(() => {
+                        const lastReset = new Date(paymentConfig.last_reset_date);
+                        const unit = paymentConfig.cycle_unit || 'days';
+                        const interval = paymentConfig.cycle_days;
+                        let nextReset;
+                        
+                        if (unit === 'minutes') {
+                          nextReset = new Date(lastReset.getTime() + interval * 60 * 1000);
+                        } else if (unit === 'hours') {
+                          nextReset = new Date(lastReset.getTime() + interval * 60 * 60 * 1000);
+                        } else {
+                          nextReset = new Date(lastReset.getTime() + interval * 24 * 60 * 60 * 1000);
+                        }
+                        
+                        return nextReset.toLocaleString();
+                      })()
+                      }
+                    </p>
+                  )}
+                </div>
               </div>
             </div>
+            <div className="flex space-x-3 mt-6">
+              <button
+                onClick={updatePaymentConfig}
+                className="bg-green-600 hover:bg-green-700 text-white px-4 py-2 rounded-md text-sm"
+              >
+                Save Configuration
+              </button>
+              <button
+                onClick={() => {
+                  setShowConfig(false)
+                  setNewCycleDays(paymentConfig.cycle_days)
+                }}
+                className="bg-gray-300 hover:bg-gray-400 text-gray-800 px-4 py-2 rounded-md text-sm"
+              >
+                Cancel
+              </button>
+            </div>
           </div>
-          <div className="flex space-x-3 mt-4">
-            <button
-              onClick={updatePaymentConfig}
-              className="bg-green-600 hover:bg-green-700 text-white px-4 py-2 rounded-md text-sm"
-            >
-              Save Configuration
-            </button>
-            <button
-              onClick={() => {
-                setShowConfig(false)
-                setNewCycleDays(paymentConfig.cycle_days)
-              }}
-              className="bg-gray-300 hover:bg-gray-400 text-gray-800 px-4 py-2 rounded-md text-sm"
-            >
-              Cancel
-            </button>
+        </div>
+      )}
+
+      {/* Payment Amounts Settings Modal */}
+      {showAmountSettings && (
+        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+          <div className="bg-white rounded-lg p-6 w-full max-w-2xl mx-4 max-h-[90vh] overflow-y-auto">
+            <div className="flex justify-between items-center mb-4">
+              <h2 className="text-xl font-semibold">Payment Amounts Management</h2>
+              <button
+                onClick={() => setShowAmountSettings(false)}
+                className="text-gray-400 hover:text-gray-600"
+              >
+                <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+                </svg>
+              </button>
+            </div>
+            
+            {/* Add New Payment Amount */}
+            <div className="border-b border-gray-200 pb-4 mb-4">
+              <h3 className="text-lg font-medium mb-3">Add New Payment Amount</h3>
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">
+                    Amount ($)
+                  </label>
+                  <input
+                    type="number"
+                    min="0"
+                    step="0.01"
+                    value={amountForm.amount}
+                    onChange={(e) => setAmountForm({...amountForm, amount: e.target.value === '' ? '' : parseFloat(e.target.value)})}
+                    className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-purple-500"
+                    placeholder="Enter amount"
+                  />
+                </div>
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">
+                    Description
+                  </label>
+                  <input
+                    type="text"
+                    value={amountForm.description}
+                    onChange={(e) => setAmountForm({...amountForm, description: e.target.value})}
+                    className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-purple-500"
+                    placeholder="e.g., Standard Contribution"
+                  />
+                </div>
+                <div className="flex items-end">
+                  <div className="flex items-center mr-4">
+                    <input
+                      type="checkbox"
+                      id="is_default"
+                      checked={amountForm.is_default}
+                      onChange={(e) => setAmountForm({...amountForm, is_default: e.target.checked})}
+                      className="h-4 w-4 text-purple-600 focus:ring-purple-500 border-gray-300 rounded"
+                    />
+                    <label htmlFor="is_default" className="ml-2 text-sm text-gray-700">
+                      Set as Default
+                    </label>
+                  </div>
+                  <button
+                    onClick={addPaymentAmount}
+                    className="bg-purple-600 hover:bg-purple-700 text-white px-4 py-2 rounded-md text-sm"
+                  >
+                    Add Amount
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            {/* Current Payment Amounts */}
+            <div>
+              <h3 className="text-lg font-medium mb-3">Current Payment Amounts</h3>
+              {paymentAmounts.length === 0 ? (
+                <p className="text-gray-500 text-center py-4">No payment amounts configured</p>
+              ) : (
+                <div className="overflow-x-auto">
+                  <table className="min-w-full divide-y divide-gray-200">
+                    <thead className="bg-gray-50">
+                      <tr>
+                        <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Amount</th>
+                        <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Description</th>
+                        <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Default</th>
+                        <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Actions</th>
+                      </tr>
+                    </thead>
+                    <tbody className="bg-white divide-y divide-gray-200">
+                      {paymentAmounts.map((amount) => (
+                        <tr key={amount.id}>
+                          <td className="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900">
+                            ${amount.amount}
+                          </td>
+                          <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
+                            {amount.description}
+                          </td>
+                          <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
+                            {amount.is_default ? (
+                              <span className="inline-flex px-2 py-1 text-xs font-semibold rounded-full bg-green-100 text-green-800">
+                                Default
+                              </span>
+                            ) : (
+                              <button
+                                onClick={() => setDefaultPaymentAmount(amount.id)}
+                                className="text-purple-600 hover:text-purple-900 text-xs"
+                              >
+                                Set Default
+                              </button>
+                            )}
+                          </td>
+                          <td className="px-6 py-4 whitespace-nowrap text-sm font-medium">
+                            <button
+                              onClick={() => deletePaymentAmount(amount.id)}
+                              className="text-red-600 hover:text-red-900 text-xs"
+                            >
+                              Delete
+                            </button>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </div>
+            
+            <div className="flex space-x-3 mt-6">
+              <button
+                onClick={() => setShowAmountSettings(false)}
+                className="bg-gray-300 hover:bg-gray-400 text-gray-800 px-4 py-2 rounded-md text-sm"
+              >
+                Close
+              </button>
+            </div>
           </div>
         </div>
       )}
@@ -547,15 +796,35 @@ const Contributions = () => {
                 <label className="block text-sm font-medium text-gray-700 mb-1">
                   Amount ($)
                 </label>
-                <input
-                  type="number"
-                  min="0"
-                  step="0.01"
-                  value={paymentForm.amount}
-                  onChange={(e) => setPaymentForm({...paymentForm, amount: parseFloat(e.target.value)})}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
-                  placeholder="Enter amount"
-                />
+                {paymentAmounts.length > 0 ? (
+                  <select
+                    value={paymentForm.amount}
+                    onChange={(e) => setPaymentForm({...paymentForm, amount: parseFloat(e.target.value)})}
+                    className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  >
+                    {paymentAmounts.map((amount) => (
+                      <option key={amount.id} value={amount.amount}>
+                        ${amount.amount} - {amount.description}
+                        {amount.is_default ? ' (Default)' : ''}
+                      </option>
+                    ))}
+                  </select>
+                ) : (
+                  <input
+                    type="number"
+                    min="0"
+                    step="0.01"
+                    value={paymentForm.amount}
+                    onChange={(e) => setPaymentForm({...paymentForm, amount: parseFloat(e.target.value)})}
+                    className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+                    placeholder="Enter amount"
+                  />
+                )}
+                {paymentAmounts.length === 0 && (
+                  <p className="text-xs text-gray-500 mt-1">
+                    No preset amounts configured. You can add them in Payment Amounts settings.
+                  </p>
+                )}
               </div>
               
               <div>

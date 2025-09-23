@@ -87,3 +87,13 @@ class PaymentConfig(db.Model):
     cycle_days = db.Column(db.Integer, default=30, nullable=False)
     cycle_unit = db.Column(db.String(10), default='days', nullable=False)  # 'minutes', 'hours', 'days'
     last_reset_date = db.Column(db.DateTime, nullable=True)
+
+class PaymentAmount(db.Model):
+    __tablename__ = 'payment_amounts'
+    
+    amount_id = db.Column(db.Integer, primary_key=True)
+    amount = db.Column(db.Float, nullable=False)
+    description = db.Column(db.String(100), nullable=False)
+    is_active = db.Column(db.Boolean, default=True, nullable=False)
+    is_default = db.Column(db.Boolean, default=False, nullable=False)
+    created_date = db.Column(db.DateTime, default=datetime.utcnow)

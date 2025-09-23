@@ -1,8 +1,9 @@
 from flask import Blueprint, request, jsonify
 from flask_jwt_extended import jwt_required, get_jwt_identity
-from app.models import Contribution, Member, Property, PaymentConfig, db
+from app.models import Contribution, Member, Property, PaymentConfig, PaymentAmount, db
 from sqlalchemy import func, or_
 from datetime import datetime, timedelta
+from flask_cors import cross_origin
 
 contributions_bp = Blueprint('contributions', __name__, url_prefix='/api/contributions')
 
@@ -565,3 +566,143 @@ def get_dashboard_data():
         
     except Exception as e:
         return jsonify({'error': str(e)}), 500
+
+# Payment Amounts Management Endpoints
+@contributions_bp.route('/payment-amounts', methods=['GET'])
+@jwt_required()
+def get_payment_amounts():
+    """Get all active payment amounts"""
+    payment_amounts = PaymentAmount.query.filter_by(is_active=True).order_by(PaymentAmount.amount).all()
+    return jsonify([{
+        'id': pa.amount_id,
+        'amount': pa.amount,
+        'description': pa.description,
+        'is_default': pa.is_default,
+        'created_date': pa.created_date.isoformat() if pa.created_date else None
+    } for pa in payment_amounts])
+
+@contributions_bp.route('/payment-amounts', methods=['POST'])
+@jwt_required()
+def add_payment_amount():
+    """Add a new payment amount"""
+    data = request.json
+    if not data:
+        return jsonify({'message': 'No input data provided'}), 400
+    
+    amount = data.get('amount')
+    description = data.get('description')
+    is_default = data.get('is_default', False)
+    
+    if amount is None or amount == '' or not description:
+        return jsonify({'message': 'Amount and description are required'}), 400
+    
+    # Convert amount to float and validate
+    try:
+        amount_float = float(amount)
+        if amount_float <= 0:
+            return jsonify({'message': 'Amount must be greater than 0'}), 400
+    except (ValueError, TypeError):
+        return jsonify({'message': 'Amount must be a valid number'}), 400
+    
+    try:
+        # If setting as default, remove default from others
+        if is_default:
+            PaymentAmount.query.filter_by(is_default=True).update({'is_default': False})
+        
+        new_amount = PaymentAmount(
+            amount=amount_float,
+            description=description,
+            is_default=is_default
+        )
+        
+        db.session.add(new_amount)
+        db.session.commit()
+        
+        return jsonify({
+            'message': 'Payment amount added successfully',
+            'payment_amount': {
+                'id': new_amount.amount_id,
+                'amount': new_amount.amount,
+                'description': new_amount.description,
+                'is_default': new_amount.is_default,
+                'created_date': new_amount.created_date.isoformat() if new_amount.created_date else None
+            }
+        }), 201
+    except Exception as e:
+        db.session.rollback()
+        return jsonify({'message': str(e)}), 500
+
+@contributions_bp.route('/payment-amounts/<int:amount_id>', methods=['PUT'])
+@jwt_required()
+def update_payment_amount(amount_id):
+    """Update a payment amount"""
+    payment_amount = PaymentAmount.query.get_or_404(amount_id)
+    data = request.json
+    if not data:
+        return jsonify({'message': 'No input data provided'}), 400
+    
+    try:
+        if 'amount' in data:
+            try:
+                amount_float = float(data['amount'])
+                if amount_float <= 0:
+                    return jsonify({'message': 'Amount must be greater than 0'}), 400
+                payment_amount.amount = amount_float
+            except (ValueError, TypeError):
+                return jsonify({'message': 'Amount must be a valid number'}), 400
+        
+        if 'description' in data:
+            payment_amount.description = data['description']
+        
+        if 'is_default' in data and data['is_default']:
+            # Remove default from others
+            PaymentAmount.query.filter_by(is_default=True).update({'is_default': False})
+            payment_amount.is_default = True
+        elif 'is_default' in data and not data['is_default']:
+            payment_amount.is_default = False
+        
+        db.session.commit()
+        
+        return jsonify({
+            'message': 'Payment amount updated successfully',
+            'payment_amount': {
+                'id': payment_amount.amount_id,
+                'amount': payment_amount.amount,
+                'description': payment_amount.description,
+                'is_default': payment_amount.is_default,
+                'created_date': payment_amount.created_date.isoformat() if payment_amount.created_date else None
+            }
+        })
+    except Exception as e:
+        db.session.rollback()
+        return jsonify({'message': str(e)}), 500
+
+@contributions_bp.route('/payment-amounts/<int:amount_id>', methods=['DELETE'])
+@jwt_required()
+def delete_payment_amount(amount_id):
+    """Delete a payment amount (soft delete by setting is_active to False)"""
+    payment_amount = PaymentAmount.query.get_or_404(amount_id)
+    
+    try:
+        payment_amount.is_active = False
+        db.session.commit()
+        return jsonify({'message': 'Payment amount deleted successfully'})
+    except Exception as e:
+        db.session.rollback()
+        return jsonify({'message': str(e)}), 500
+
+@contributions_bp.route('/payment-amounts/default', methods=['GET'])
+@jwt_required()
+def get_default_payment_amount():
+    """Get the default payment amount"""
+    default_amount = PaymentAmount.query.filter_by(is_default=True, is_active=True).first()
+    if default_amount:
+        return jsonify({
+            'id': default_amount.amount_id,
+            'amount': default_amount.amount,
+            'description': default_amount.description,
+            'is_default': default_amount.is_default,
+            'created_date': default_amount.created_date.isoformat() if default_amount.created_date else None
+        })
+    else:
+        return jsonify({'message': 'No default payment amount set'}), 404
