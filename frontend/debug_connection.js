@@ -42,7 +42,6 @@ fetch('http://localhost:5000/api/auth/login', {
   formData.append('full_name', 'Console Test User');
   formData.append('age', '30');
   formData.append('email', 'console@test.com');
-  formData.append('has_paid', 'false');
   
   return fetch('http://localhost:5000/api/members', {
     method: 'POST',

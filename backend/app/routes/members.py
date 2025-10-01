@@ -42,8 +42,9 @@ def get_members():
         'phone_number': m.phone_number,
         'address': m.address,
         'occupation_type': m.occupation_type,
+        'relationship_status': m.relationship_status,
+        'education_status': m.education_status,
         'member_image_url': m.member_image_url,
-        'has_paid': bool(m.has_paid),
         'join_date': m.join_date.isoformat() if m.join_date else None
     } for m in members])
 
@@ -99,14 +100,16 @@ def add_member():
             phone_number = data.get('phone_number')
             address = data.get('address')
             occupation_type = data.get('occupation_type')
-            has_paid = data.get('has_paid', False)
+            relationship_status = data.get('relationship_status')
+            education_status = data.get('education_status')
         else:
             full_name = data.get('full_name')
             age = int(data.get('age', 0)) if data.get('age') else 0
             phone_number = data.get('phone_number')
             address = data.get('address')
             occupation_type = data.get('occupation_type')
-            has_paid = data.get('has_paid', 'false').lower() == 'true'
+            relationship_status = data.get('relationship_status')
+            education_status = data.get('education_status')
         
         logger.info(f"Creating member with data: full_name={full_name}, age={age}, email={email}")
             
@@ -117,8 +120,10 @@ def add_member():
             phone_number=phone_number or None,
             address=address or None,
             occupation_type=occupation_type or None,
+            relationship_status=relationship_status or None,
+            education_status=education_status or None,
             member_image_url=image_url,
-            has_paid=has_paid
+            has_paid=False
         )
         
         logger.info("Member object created, adding to database...")
@@ -136,8 +141,9 @@ def add_member():
                 'phone_number': new_member.phone_number,
                 'address': new_member.address,
                 'occupation_type': new_member.occupation_type,
+                'relationship_status': new_member.relationship_status,
+                'education_status': new_member.education_status,
                 'member_image_url': new_member.member_image_url,
-                'has_paid': bool(new_member.has_paid),
                 'join_date': new_member.join_date.isoformat() if new_member.join_date else None
             }
         }), 201
@@ -171,8 +177,9 @@ def get_member(member_id):
         'phone_number': member.phone_number,
         'address': member.address,
         'occupation_type': member.occupation_type,
+        'relationship_status': member.relationship_status,
+        'education_status': member.education_status,
         'member_image_url': member.member_image_url,
-        'has_paid': bool(member.has_paid),
         'join_date': member.join_date.isoformat() if member.join_date else None
     })
 
@@ -211,8 +218,11 @@ def update_member(member_id):
                 member.address = value if value else None
             elif key == 'occupation_type':
                 member.occupation_type = value if value else None
-            elif key == 'has_paid':
-                member.has_paid = value.lower() == 'true'
+            elif key == 'relationship_status':
+                member.relationship_status = value if value else None
+            elif key == 'education_status':
+                member.education_status = value if value else None
+            # has_paid field removed per requirements
         
         member.member_image_url = image_url
         

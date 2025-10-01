@@ -51,6 +51,8 @@ class Member(db.Model):
     join_date = db.Column(db.Date, default=date.today)
     has_paid = db.Column(db.Boolean, default=False)
     occupation_type = db.Column(db.String(50))
+    relationship_status = db.Column(db.String(20))
+    education_status = db.Column(db.String(20))
     member_image_url = db.Column(db.String(255))
     
     properties = db.relationship('Property', backref='member', lazy=True, cascade='all, delete-orphan')

@@ -43,8 +43,7 @@ def test_member_creation():
             'email': 'test@example.com',
             'phone_number': '+1234567890',
             'address': '123 Main St',
-            'occupation_type': 'Farmer',
-            'has_paid': 'false'
+            'occupation_type': 'Farmer'
         }
         
         print("Step 2: Creating test member...")

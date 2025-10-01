@@ -456,6 +456,38 @@ def get_dashboard_data():
         ).scalar()
         current_not_paid = total_adults - current_paid
         
+        # Occupation statistics
+        total_employed = db.session.query(func.count(Member.member_id)).filter(
+            Member.occupation_type == 'Employed'
+        ).scalar() or 0
+        total_not_employed = db.session.query(func.count(Member.member_id)).filter(
+            Member.occupation_type == 'Non employed'
+        ).scalar() or 0
+        total_farmers = db.session.query(func.count(Member.member_id)).filter(
+            Member.occupation_type == 'Farmer'
+        ).scalar() or 0
+        
+        # Education statistics
+        total_educated = db.session.query(func.count(Member.member_id)).filter(
+            Member.education_status.isnot(None),
+            Member.education_status != 'Not educated'
+        ).scalar() or 0
+        total_bachelors = db.session.query(func.count(Member.member_id)).filter(
+            Member.education_status == 'Bachelor'
+        ).scalar() or 0
+        total_masters = db.session.query(func.count(Member.member_id)).filter(
+            Member.education_status == 'Master'
+        ).scalar() or 0
+        total_phds = db.session.query(func.count(Member.member_id)).filter(
+            Member.education_status == 'PHD'
+        ).scalar() or 0
+        total_schooled = db.session.query(func.count(Member.member_id)).filter(
+            Member.education_status == 'School'
+        ).scalar() or 0
+        total_not_educated = db.session.query(func.count(Member.member_id)).filter(
+            Member.education_status == 'Not educated'
+        ).scalar() or 0
+        
         # Historical payment data
         if start_date:
             historical_query = db.session.query(func.count(Contribution.contribution_id)).filter(
@@ -560,6 +592,15 @@ def get_dashboard_data():
             'totalHomes': total_homes,
             'totalFarms': total_farms,
             'totalHectares': float(total_hectares),
+            'totalEmployed': total_employed,
+            'totalNotEmployed': total_not_employed,
+            'totalFarmers': total_farmers,
+            'totalEducated': total_educated,
+            'totalBachelors': total_bachelors,
+            'totalMasters': total_masters,
+            'totalPHDs': total_phds,
+            'totalSchooled': total_schooled,
+            'totalNotEducated': total_not_educated,
             'recentPayments': recent_payments,
             'period': period
         })
