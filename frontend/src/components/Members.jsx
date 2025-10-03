@@ -26,6 +26,7 @@ const Members = () => {
   const [userPermissions, setUserPermissions] = useState([])
   const [canWrite, setCanWrite] = useState(false)
   const [deletingMember, setDeletingMember] = useState(null)
+  const [viewingMember, setViewingMember] = useState(null)
   const [connectionTest, setConnectionTest] = useState('')
 
   const API_BASE_URL = 'http://localhost:5000'
@@ -849,7 +850,7 @@ const Members = () => {
       {/* Member View Modal */}
       {viewingMember && (
         <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
-          <div className="bg-white rounded-lg p-6 max-w-2xl w-full mx-4 max-h-screen overflow-y-auto">
+          <div className="bg-white rounded-lg p-6 max-w-4xl w-full mx-4 max-h-screen overflow-y-auto">
             <div className="flex justify-between items-center mb-4">
               <h2 className="text-2xl font-bold text-gray-900">Member Details</h2>
               <button
@@ -860,7 +861,7 @@ const Members = () => {
               </button>
             </div>
             
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
               {/* Member Image */}
               <div className="flex justify-center">
                 {viewingMember.member_image_url ? (
@@ -988,7 +989,7 @@ const Members = () => {
                 <p className="text-sm text-gray-600">
                   <span className="font-medium">Da'da:</span> {deletingMember.age} sanno
                 </p>
-                {deletingMember.email && (
+                {deletingMember && deletingMember.email && (
                   <p className="text-sm text-gray-600">
                     <span className="font-medium">Email:</span> {deletingMember.email}
                   </p>

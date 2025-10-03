@@ -81,6 +81,9 @@ class Contribution(db.Model):
     payment_method = db.Column(db.String(50), default='Cash')
     notes = db.Column(db.Text, nullable=True)
     admin_id = db.Column(db.Integer, db.ForeignKey('admins.admin_id'), nullable=False)
+    coverage_months = db.Column(db.Integer, default=1)  # Number of months this payment covers
+    coverage_start_date = db.Column(db.Date)  # Start date of coverage period
+    coverage_end_date = db.Column(db.Date)    # End date of coverage period
 
 class PaymentConfig(db.Model):
     __tablename__ = 'payment_config'

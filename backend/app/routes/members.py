@@ -150,7 +150,7 @@ def add_member():
     except IntegrityError as e:
         db.session.rollback()
         logger.error(f"IntegrityError during member creation: {str(e)}")
-        return jsonify({'message': 'Email or phone number already exists'}), 400
+        return jsonify({'message': 'Emailka ama number hori ayuu ujiraa.'}), 400
     except Exception as e:
         db.session.rollback()
         logger.error(f"Unexpected error during member creation: {str(e)}")
@@ -244,7 +244,7 @@ def update_member(member_id):
         })
     except IntegrityError:
         db.session.rollback()
-        return jsonify({'message': 'Email or phone number already exists'}), 400
+        return jsonify({'message': 'Emailka ama number hori ayuu ujiraa.'}), 400
     except Exception as e:
         db.session.rollback()
         return jsonify({'message': str(e)}), 500

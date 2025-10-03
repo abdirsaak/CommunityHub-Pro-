@@ -10,6 +10,7 @@ import Profile from './components/Profile'
 import AdminManagement from './components/AdminManagement'
 import Navigation from './components/Navigation'
 import TokenTest from './components/TokenTest'
+import MemberPaymentReport from './components/MemberPaymentReport'
 import { startTokenExpirationCheck, stopTokenExpirationCheck, getAuthToken } from './utils/auth'
 
 function App() {
@@ -203,6 +204,14 @@ function App() {
           element={
             <ProtectedRoute requiredPermission="contributions">
               <Contributions />
+            </ProtectedRoute>
+          } 
+        />
+        <Route 
+          path="/member-report" 
+          element={
+            <ProtectedRoute requiredPermission="contributions">
+              <MemberPaymentReport />
             </ProtectedRoute>
           } 
         />

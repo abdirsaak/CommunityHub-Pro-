@@ -4,6 +4,7 @@ from app.models import Contribution, Member, Property, PaymentConfig, PaymentAmo
 from sqlalchemy import func, or_
 from datetime import datetime, timedelta
 from flask_cors import cross_origin
+from dateutil.relativedelta import relativedelta
 
 contributions_bp = Blueprint('contributions', __name__, url_prefix='/api/contributions')
 
@@ -87,6 +88,9 @@ def pay_for_member(member_id):
     payment_date = data.get('payment_date')
     payment_method = data.get('payment_method', 'Cash')
     notes = data.get('notes', '')
+    coverage_months = data.get('coverage_months', 1)  # Default to 1 month
+    coverage_start_date = data.get('coverage_start_date')
+    coverage_end_date = data.get('coverage_end_date')
     admin_id = int(get_jwt_identity())
     
     member = Member.query.get_or_404(member_id)
@@ -107,28 +111,66 @@ def pay_for_member(member_id):
             # Use current datetime if no date provided
             parsed_date = datetime.now()
         
+        # Parse coverage dates if provided
+        parsed_coverage_start = None
+        parsed_coverage_end = None
+        
+        if coverage_start_date:
+            try:
+                parsed_coverage_start = datetime.strptime(coverage_start_date, '%Y-%m-%d').date()
+            except ValueError:
+                return jsonify({'message': 'Invalid coverage start date format. Use YYYY-MM-DD'}), 400
+        
+        if coverage_end_date:
+            try:
+                parsed_coverage_end = datetime.strptime(coverage_end_date, '%Y-%m-%d').date()
+            except ValueError:
+                return jsonify({'message': 'Invalid coverage end date format. Use YYYY-MM-DD'}), 400
+        
+        # If no coverage dates provided but coverage_months > 1, calculate them
+        if not parsed_coverage_start and not parsed_coverage_end and coverage_months > 1:
+            parsed_coverage_start = parsed_date.date()
+            # Calculate end date based on coverage months
+            from dateutil.relativedelta import relativedelta
+            parsed_coverage_end = parsed_coverage_start + relativedelta(months=coverage_months-1)
+        
+        # If only coverage start date is provided, calculate end date
+        elif parsed_coverage_start and not parsed_coverage_end and coverage_months > 1:
+            # Calculate end date based on coverage months from start date
+            from dateutil.relativedelta import relativedelta
+            parsed_coverage_end = parsed_coverage_start + relativedelta(months=coverage_months-1)
+        
+        # Calculate total amount based on coverage months
+        total_amount = amount * coverage_months
+        
         new_contribution = Contribution(
             member_id=member_id,
-            amount=amount,
+            amount=total_amount,
             payment_date=parsed_date,
             payment_status='Paid',
             payment_method=payment_method,
             notes=notes,
-            admin_id=admin_id
+            admin_id=admin_id,
+            coverage_months=coverage_months,
+            coverage_start_date=parsed_coverage_start,
+            coverage_end_date=parsed_coverage_end
         )
         
         db.session.add(new_contribution)
         db.session.commit()
         
         return jsonify({
-            'message': f'Payment of ${amount} recorded successfully for {member.full_name}',
+            'message': f'Payment of ${total_amount} recorded successfully for {member.full_name} covering {coverage_months} month(s)',
             'contribution': {
                 'id': new_contribution.contribution_id,
                 'amount': new_contribution.amount,
                 'payment_date': new_contribution.payment_date.isoformat() if new_contribution.payment_date else None,
                 'payment_status': new_contribution.payment_status,
                 'payment_method': payment_method,
-                'notes': notes
+                'notes': notes,
+                'coverage_months': new_contribution.coverage_months,
+                'coverage_start_date': new_contribution.coverage_start_date.isoformat() if new_contribution.coverage_start_date else None,
+                'coverage_end_date': new_contribution.coverage_end_date.isoformat() if new_contribution.coverage_end_date else None
             }
         }), 201
     except Exception as e:
@@ -231,6 +273,9 @@ def get_adult_members():
                     'email': member.email,
                     'phone_number': member.phone_number,
                     'address': member.address,
+                    'occupation_type': member.occupation_type,
+                    'relationship_status': member.relationship_status,
+                    'education_status': member.education_status,
                     'has_paid': is_paid
                 })
             
@@ -248,6 +293,9 @@ def get_adult_members():
             'email': m.email,
             'phone_number': m.phone_number,
             'address': m.address,
+            'occupation_type': m.occupation_type,
+            'relationship_status': m.relationship_status,
+            'education_status': m.education_status,
             'has_paid': bool(m.has_paid)
         } for m in adult_members])
 
@@ -747,3 +795,162 @@ def get_default_payment_amount():
         })
     else:
         return jsonify({'message': 'No default payment amount set'}), 404
+
+
+@contributions_bp.route('/member-report/<int:member_id>', methods=['GET'])
+@jwt_required()
+def get_member_payment_report(member_id):
+    """Get detailed payment report for a specific member"""
+    try:
+        member = Member.query.get_or_404(member_id)
+        
+        # Get all contributions for this member
+        contributions = Contribution.query.filter_by(member_id=member_id).order_by(Contribution.payment_date.desc()).all()
+        
+        # Format contributions data
+        contributions_data = []
+        paid_months = set()  # Track which months have been paid
+        
+        # Get the current year for yearly reset logic
+        current_year = datetime.now().year
+        
+        for contribution in contributions:
+            # Format contribution data
+            contribution_data = {
+                'id': contribution.contribution_id,
+                'amount': float(contribution.amount),
+                'payment_date': contribution.payment_date.isoformat() if contribution.payment_date else None,
+                'payment_status': contribution.payment_status,
+                'payment_method': contribution.payment_method,
+                'notes': contribution.notes,
+                'coverage_months': contribution.coverage_months,
+                'coverage_start_date': contribution.coverage_start_date.isoformat() if contribution.coverage_start_date else None,
+                'coverage_end_date': contribution.coverage_end_date.isoformat() if contribution.coverage_end_date else None
+            }
+            
+            # Track paid months based on coverage dates - only for current year
+            if contribution.coverage_start_date and contribution.coverage_end_date:
+                # Add all months in the coverage period to paid_months for current year only
+                start_date = contribution.coverage_start_date
+                end_date = contribution.coverage_end_date
+                
+                # Only consider payments that overlap with the current year
+                if start_date.year <= current_year and end_date.year >= current_year:
+                    # Adjust start and end dates to be within current year
+                    if start_date.year < current_year:
+                        start_date = start_date.replace(year=current_year, month=1, day=1)
+                    if end_date.year > current_year:
+                        end_date = end_date.replace(year=current_year, month=12, day=31)
+                    
+                    # Iterate through each month in the coverage period for current year
+                    current = start_date
+                    while current <= end_date:
+                        paid_months.add(current.month)
+                        # Move to next month
+                        if current.month == 12:
+                            break
+                        else:
+                            current = current.replace(month=current.month + 1)
+            elif contribution.coverage_months and contribution.coverage_months > 0:
+                # If we only have coverage months, use payment date as start
+                if contribution.payment_date:
+                    payment_date = contribution.payment_date.date()
+                    
+                    # Only consider payments from the current year or that extend into current year
+                    if payment_date.year <= current_year:
+                        # Calculate the actual coverage period based on coverage_months
+                        # Start from the payment date
+                        current = payment_date
+                        
+                        # If payment was made in a previous year, start counting from January of current year
+                        if current.year < current_year:
+                            current = current.replace(year=current_year, month=1, day=1)
+                        
+                        # Add coverage_months number of months, but only for current year
+                        months_added = 0
+                        while months_added < contribution.coverage_months and current.year == current_year:
+                            paid_months.add(current.month)
+                            months_added += 1
+                            # Move to next month
+                            if current.month == 12:
+                                # Move to next year, but we only want current year months
+                                break
+                            else:
+                                current = current.replace(month=current.month + 1)
+            
+            contributions_data.append(contribution_data)
+        
+        # Calculate all months in a year (1-12)
+        all_months = set(range(1, 13))
+        remaining_months = sorted(list(all_months - paid_months))
+        paid_months_list = sorted(list(paid_months))
+        
+        # Convert month numbers to month names
+        month_names = [
+            'January', 'February', 'March', 'April', 'May', 'June',
+            'July', 'August', 'September', 'October', 'November', 'December'
+        ]
+        
+        paid_month_names = [month_names[m-1] for m in paid_months_list]
+        remaining_month_names = [month_names[m-1] for m in remaining_months]
+        
+        # Calculate payment statistics
+        total_paid = sum(c.amount for c in contributions)
+        total_payments = len(contributions)
+        
+        return jsonify({
+            'member': {
+                'id': member.member_id,
+                'full_name': member.full_name,
+                'age': member.age,
+                'email': member.email,
+                'phone_number': member.phone_number,
+                'address': member.address,
+                'join_date': member.join_date.isoformat() if member.join_date else None
+            },
+            'contributions': contributions_data,
+            'paid_months': paid_month_names,
+            'remaining_months': remaining_month_names,
+            'statistics': {
+                'total_paid': float(total_paid),
+                'total_payments': total_payments,
+                'average_payment': float(total_paid / total_payments) if total_payments > 0 else 0
+            }
+        })
+    except Exception as e:
+        return jsonify({'message': str(e)}), 500
+
+
+@contributions_bp.route('/search-members', methods=['GET'])
+@jwt_required()
+def search_members():
+    """Search members by full name"""
+    try:
+        query = request.args.get('query', '').strip()
+        
+        if not query:
+            return jsonify([])
+        
+        # Search members by full name
+        members = Member.query.filter(Member.full_name.ilike(f'%{query}%')).all()
+        
+        members_data = []
+        for member in members:
+            # Get payment summary for each member
+            payment_count = Contribution.query.filter_by(member_id=member.member_id).count()
+            total_paid = db.session.query(func.sum(Contribution.amount)).filter_by(member_id=member.member_id).scalar() or 0
+            
+            members_data.append({
+                'id': member.member_id,
+                'full_name': member.full_name,
+                'age': member.age,
+                'email': member.email,
+                'phone_number': member.phone_number,
+                'address': member.address,
+                'payment_count': payment_count,
+                'total_paid': float(total_paid)
+            })
+        
+        return jsonify(members_data)
+    except Exception as e:
+        return jsonify({'message': str(e)}), 500
