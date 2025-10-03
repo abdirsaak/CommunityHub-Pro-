@@ -1,5 +1,6 @@
 import { Link, useNavigate } from 'react-router-dom'
 import { useState, useEffect } from 'react'
+import { stopTokenExpirationCheck } from '../utils/auth'
 
 const Navigation = ({ onLogout }) => {
   const navigate = useNavigate()
@@ -17,6 +18,9 @@ const Navigation = ({ onLogout }) => {
         if (response.ok) {
           const data = await response.json()
           setPermissions(data.permissions)
+        } else if (response.status === 401) {
+          // Token expired, logout
+          handleLogout()
         }
       } catch (err) {
         console.error('Failed to fetch permissions:', err)
@@ -59,7 +63,10 @@ const Navigation = ({ onLogout }) => {
   const handleLogout = () => {
     localStorage.removeItem('token')
     localStorage.removeItem('admin')
-    onLogout()
+    stopTokenExpirationCheck()
+    if (onLogout) {
+      onLogout()
+    }
     navigate('/login')
   }
 

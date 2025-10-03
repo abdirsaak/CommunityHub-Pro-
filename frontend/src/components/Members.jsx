@@ -1,9 +1,15 @@
 import { useState, useEffect } from 'react'
 import axios from 'axios'
+import { authFetch, getAuthToken } from '../utils/auth'
 
 const Members = () => {
   const [members, setMembers] = useState([])
   const [filteredMembers, setFilteredMembers] = useState([])
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState('')
+  const [successMessage, setSuccessMessage] = useState('')
+  const [adding, setAdding] = useState(false)
+  const [editingId, setEditingId] = useState(null)
   const [formData, setFormData] = useState({
     full_name: '',
     age: '',
@@ -16,21 +22,15 @@ const Members = () => {
   })
   const [selectedImage, setSelectedImage] = useState(null)
   const [imagePreview, setImagePreview] = useState(null)
-  const [loading, setLoading] = useState(true)
-  const [error, setError] = useState('')
-  const [adding, setAdding] = useState(false)
-  const [editingId, setEditingId] = useState(null)
-  const [connectionTest, setConnectionTest] = useState('')
-  const [viewingMember, setViewingMember] = useState(null)
-  const [successMessage, setSuccessMessage] = useState('')
-  const [deletingMember, setDeletingMember] = useState(null)
+  const [searchTerm, setSearchTerm] = useState('')
   const [userPermissions, setUserPermissions] = useState([])
   const [canWrite, setCanWrite] = useState(false)
-  const [searchTerm, setSearchTerm] = useState('') // Single search term for both name and phone
+  const [deletingMember, setDeletingMember] = useState(null)
+  const [connectionTest, setConnectionTest] = useState('')
 
   const API_BASE_URL = 'http://localhost:5000'
   const FALLBACK_URLS = ['http://localhost:5000']
-  const token = localStorage.getItem('token')
+  const token = getAuthToken()
 
   const getImageUrl = (imageUrl) => {
     if (!imageUrl) return null
@@ -48,7 +48,7 @@ const Members = () => {
       console.log(`Trying URL ${i + 1}/${urls.length}: ${url}`)
       
       try {
-        const response = await fetch(url, options)
+        const response = await authFetch(url, options)
         console.log(`✓ Success with ${url}`)
         return response
       } catch (error) {
@@ -61,6 +61,7 @@ const Members = () => {
       }
     }
   }
+  
   useEffect(() => {
     if (!token) {
       setError('No authentication token found. Please login again.')

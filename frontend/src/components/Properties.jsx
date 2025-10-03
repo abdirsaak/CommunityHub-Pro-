@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react'
 import axios from 'axios'
+import { authFetch, getAuthToken } from '../utils/auth'
 
 const Properties = () => {
   const [properties, setProperties] = useState([])
@@ -24,7 +25,7 @@ const Properties = () => {
   const [userPermissions, setUserPermissions] = useState([])
   const [canWrite, setCanWrite] = useState(false)
 
-  const token = localStorage.getItem('token')
+  const token = getAuthToken()
 
   useEffect(() => {
     checkUserPermissions()
@@ -34,7 +35,7 @@ const Properties = () => {
 
   const checkUserPermissions = async () => {
     try {
-      const response = await fetch('http://localhost:5000/api/admin/permissions', {
+      const response = await authFetch('http://localhost:5000/api/admin/permissions', {
         headers: { Authorization: `Bearer ${token}` }
       })
       if (response.ok) {

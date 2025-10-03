@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react'
-
 import { useNavigate } from 'react-router-dom'
+import { authFetch, getAuthToken } from '../utils/auth'
 
 const AdminManagement = () => {
   const [admins, setAdmins] = useState([])
@@ -27,7 +27,7 @@ const AdminManagement = () => {
   })
 
   const navigate = useNavigate()
-  const token = localStorage.getItem('token')
+  const token = getAuthToken()
 
   const pages = [
     { id: 'dashboard', label: 'Dashboard' },
@@ -51,7 +51,7 @@ const AdminManagement = () => {
 
   const fetchAdmins = async () => {
     try {
-      const response = await fetch('http://localhost:5000/api/admin/list', {
+      const response = await authFetch('http://localhost:5000/api/admin/list', {
         headers: { Authorization: `Bearer ${token}` }
       })
       
@@ -109,7 +109,7 @@ const AdminManagement = () => {
         delete submitData.password
       }
 
-      const response = await fetch(url, {
+      const response = await authFetch(url, {
         method,
         headers: {
           'Authorization': `Bearer ${token}`,

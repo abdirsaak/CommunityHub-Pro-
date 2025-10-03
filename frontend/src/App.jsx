@@ -9,6 +9,8 @@ import Communication from './components/Communication'
 import Profile from './components/Profile'
 import AdminManagement from './components/AdminManagement'
 import Navigation from './components/Navigation'
+import TokenTest from './components/TokenTest'
+import { startTokenExpirationCheck, stopTokenExpirationCheck, getAuthToken } from './utils/auth'
 
 function App() {
   const [isAuthenticated, setIsAuthenticated] = useState(false)
@@ -16,7 +18,7 @@ function App() {
 
   // Check authentication status on app load
   useEffect(() => {
-    const token = localStorage.getItem('token')
+    const token = getAuthToken()
     if (token) {
       // Verify token is valid by making a test API call
       fetch('http://localhost:5000/api/auth/profile', {
@@ -25,6 +27,8 @@ function App() {
       .then(response => {
         if (response.ok) {
           setIsAuthenticated(true)
+          // Start periodic token expiration checking
+          startTokenExpirationCheck()
         } else {
           // Token is invalid, remove it
           localStorage.removeItem('token')
@@ -43,6 +47,11 @@ function App() {
       })
     } else {
       setIsLoading(false)
+    }
+    
+    // Cleanup function to stop token checking when component unmounts
+    return () => {
+      stopTokenExpirationCheck()
     }
   }, [])
 
@@ -137,12 +146,16 @@ function App() {
 
   const handleLogin = () => {
     setIsAuthenticated(true)
+    // Start periodic token expiration checking after login
+    startTokenExpirationCheck()
   }
 
   const handleLogout = () => {
     setIsAuthenticated(false)
     localStorage.removeItem('token')
     localStorage.removeItem('admin')
+    // Stop periodic token expiration checking after logout
+    stopTokenExpirationCheck()
   }
 
   return (
@@ -214,6 +227,14 @@ function App() {
           element={
             <ProtectedRoute requiredPermission="admin">
               <AdminManagement />
+            </ProtectedRoute>
+          } 
+        />
+        <Route 
+          path="/token-test" 
+          element={
+            <ProtectedRoute>
+              <TokenTest />
             </ProtectedRoute>
           } 
         />

@@ -4,6 +4,7 @@ from flask_sqlalchemy import SQLAlchemy
 from flask_bcrypt import Bcrypt
 from flask_jwt_extended import JWTManager
 from flask_cors import CORS
+from datetime import timedelta
 
 db = SQLAlchemy()
 bcrypt = Bcrypt()
@@ -16,6 +17,7 @@ def create_app():
     app.config['SQLALCHEMY_DATABASE_URI'] = 'mysql+pymysql://root:abdicanab25@localhost/trible'
     app.config['SQLALCHEMY_TRACK_MODIFICATIONS'] = False
     app.config['JWT_SECRET_KEY'] = 'jwt-secret-key-change-this'
+    app.config['JWT_ACCESS_TOKEN_EXPIRES'] = timedelta(minutes=2)  # Set token expiration to 2 minutes
     app.config['MAX_CONTENT_LENGTH'] = 16 * 1024 * 1024  # 16MB max for file uploads
 
     db.init_app(app)

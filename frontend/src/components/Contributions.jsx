@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react'
 import axios from 'axios'
 import { Tab } from '@headlessui/react'
+import { authFetch, getAuthToken } from '../utils/auth'
 
 const ResetCycleForm = ({ onConfirm, onCancel }) => {
   const [resetForm, setResetForm] = useState({
@@ -110,7 +111,7 @@ const Contributions = () => {
   const [showAmountSettings, setShowAmountSettings] = useState(false)
   const [amountForm, setAmountForm] = useState({ amount: '', description: '', is_default: false })
 
-  const token = localStorage.getItem('token')
+  const token = getAuthToken()
 
   useEffect(() => {
     fetchPaymentConfig()

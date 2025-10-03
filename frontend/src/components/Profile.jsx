@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
+import { stopTokenExpirationCheck } from '../utils/auth'
 
 const Profile = () => {
   const [admin, setAdmin] = useState(null)
@@ -9,11 +10,10 @@ const Profile = () => {
     password: ''
   })
   const [loading, setLoading] = useState(true)
+  const [updating, setUpdating] = useState(false)
   const [error, setError] = useState('')
   const [success, setSuccess] = useState('')
-  const [updating, setUpdating] = useState(false)
   const navigate = useNavigate()
-
   const token = localStorage.getItem('token')
 
   useEffect(() => {
@@ -23,28 +23,24 @@ const Profile = () => {
   const fetchProfile = async () => {
     try {
       const response = await fetch('http://localhost:5000/api/auth/profile', {
-        headers: { Authorization: `Bearer ${token}` }
+        headers: { 'Authorization': `Bearer ${token}` }
       })
       
       if (!response.ok) {
-        throw new Error('Failed to fetch profile')
+        const errorData = await response.json()
+        throw new Error(errorData.message || 'Failed to fetch profile')
       }
       
       const data = await response.json()
-      const adminData = data.admin
-      setAdmin(adminData)
+      setAdmin(data.admin)
       setFormData({
-        full_name: adminData.full_name,
-        email: adminData.email,
-        password: '',
-        permissions: adminData.permissions
+        full_name: data.admin.full_name,
+        email: data.admin.email,
+        password: ''
       })
     } catch (err) {
       setError('Failed to fetch profile')
-      if (err.message.includes('401')) {
-        localStorage.removeItem('token')
-        navigate('/login')
-      }
+      // Token expiration is now handled globally
     } finally {
       setLoading(false)
     }
@@ -96,6 +92,7 @@ const Profile = () => {
       setTimeout(() => setSuccess(''), 5000)
     } catch (err) {
       setError(err.message || 'Failed to update profile')
+      // Token expiration is now handled globally
     } finally {
       setUpdating(false)
     }
@@ -104,6 +101,7 @@ const Profile = () => {
   const handleLogout = () => {
     localStorage.removeItem('token')
     localStorage.removeItem('admin')
+    stopTokenExpirationCheck()
     navigate('/login')
   }
 

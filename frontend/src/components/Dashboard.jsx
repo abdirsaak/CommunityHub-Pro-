@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react'
 import { Tab } from '@headlessui/react'
+import { authFetch, getAuthToken } from '../utils/auth'
 
 const Dashboard = () => {
   const [dashboardData, setDashboardData] = useState({
@@ -29,7 +30,7 @@ const Dashboard = () => {
   const [error, setError] = useState('')
   const [currentTime, setCurrentTime] = useState(new Date())
 
-  const token = localStorage.getItem('token')
+  const token = getAuthToken()
 
   // Function to format relative time (e.g., "2 minutes ago", "1 hour ago")
   const formatRelativeTime = (dateString) => {
@@ -103,7 +104,7 @@ const Dashboard = () => {
           const controller = new AbortController()
           const timeoutId = setTimeout(() => controller.abort(), 10000) // 10 second timeout
           
-          response = await fetch(url, {
+          response = await authFetch(url, {
             method: 'GET',
             headers: {
               'Authorization': `Bearer ${token}`,

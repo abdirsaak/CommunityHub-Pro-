@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react'
 import axios from 'axios'
+import { authFetch, getAuthToken } from '../utils/auth'
 
 const Communication = () => {
   const [message, setMessage] = useState('')
@@ -18,7 +19,7 @@ const Communication = () => {
   const [memberCount, setMemberCount] = useState(0)
   const [membersLoading, setMembersLoading] = useState(false)
 
-  const token = localStorage.getItem('token')
+  const token = getAuthToken()
 
   // Load saved settings on component mount
   useEffect(() => {
@@ -83,7 +84,7 @@ const Communication = () => {
     
     try {
       // Use backend API to test connection to avoid CORS issues
-      const response = await fetch('http://localhost:5000/api/communication/test-connection', {
+      const response = await authFetch('http://localhost:5000/api/communication/test-connection', {
         method: 'POST',
         headers: {
           'Authorization': `Bearer ${token}`,

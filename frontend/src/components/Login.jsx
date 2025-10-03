@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
+import { startTokenExpirationCheck } from '../utils/auth'
 
 const Login = ({ onLogin }) => {
   const [username, setUsername] = useState('')
@@ -82,6 +83,9 @@ const Login = ({ onLogin }) => {
         storedAdmin: JSON.parse(localStorage.getItem('admin') || '{}'),
         permissions: data.admin.permissions
       })
+      
+      // Start periodic token expiration checking
+      startTokenExpirationCheck()
       
       // Call the parent component's login handler
       if (onLogin) {
