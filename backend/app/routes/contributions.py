@@ -941,7 +941,12 @@ def get_member_payment_report(member_id):
                 'email': member.email,
                 'phone_number': member.phone_number,
                 'address': member.address,
-                'join_date': member.join_date.isoformat() if member.join_date else None
+                'join_date': member.join_date.isoformat() if member.join_date else None,
+                'country': member.country,
+                'education_status': member.education_status,
+                'relationship_status': member.relationship_status,
+                'occupation_type': member.occupation_type,
+                'gender': member.gender
             },
             'contributions': contributions_data,
             'paid_months': paid_month_names,
