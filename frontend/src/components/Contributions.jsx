@@ -439,12 +439,7 @@ const Contributions = () => {
         <div className="flex justify-between items-center mb-6">
         <h1 className="text-3xl font-bold text-gray-900">Contribution Management</h1>
         <div className="flex items-center space-x-3">
-          <a 
-            href="/member-report" 
-            className="bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2 rounded-md text-sm"
-          >
-            📋 Member Reports
-          </a>
+
           {paymentConfig.last_reset_date && (
             <div className="bg-blue-50 px-3 py-2 rounded-lg">
               <span className="text-sm font-medium text-blue-700">

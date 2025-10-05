@@ -210,7 +210,7 @@ function App() {
         <Route 
           path="/member-report" 
           element={
-            <ProtectedRoute requiredPermission="contributions">
+            <ProtectedRoute requiredPermission="member-report">
               <MemberPaymentReport />
             </ProtectedRoute>
           } 

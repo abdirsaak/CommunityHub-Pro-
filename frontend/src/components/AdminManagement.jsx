@@ -21,6 +21,7 @@ const AdminManagement = () => {
       members: 'read',
       properties: 'read',
       contributions: 'none',
+      'member-report': 'none', // Added member-report permission
       communication: 'none',
       admin: 'none'
     }
@@ -34,6 +35,7 @@ const AdminManagement = () => {
     { id: 'members', label: 'Members Management' },
     { id: 'properties', label: 'Properties Management' },
     { id: 'contributions', label: 'Contributions' },
+    { id: 'member-report', label: 'Payment Report' }, // Added payment report page
     { id: 'communication', label: 'Communication' },
     { id: 'admin', label: 'Admin Management' }
   ]
@@ -137,6 +139,7 @@ const AdminManagement = () => {
           members: 'read',
           properties: 'read',
           contributions: 'none',
+          'member-report': 'none', // Added member-report permission
           communication: 'none',
           admin: 'none'
         }
@@ -156,6 +159,7 @@ const AdminManagement = () => {
       members: 'none',
       properties: 'none',
       contributions: 'none',
+      'member-report': 'none', // Added member-report permission
       communication: 'none',
       admin: 'none'
     }
