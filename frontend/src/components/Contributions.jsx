@@ -169,6 +169,39 @@ const Contributions = () => {
       })
       setAdults(response.data)
       setFilteredAdults(response.data)
+      
+      // Check if there's a newly created member that needs payment
+      const newMemberForPayment = localStorage.getItem('newMemberForPayment');
+      if (newMemberForPayment) {
+        try {
+          const { member, amount } = JSON.parse(newMemberForPayment);
+          // Find the member in the adults list
+          const foundMember = response.data.find(m => m.id === member.id);
+          if (foundMember) {
+            // Set the member for payment
+            setSelectedMember(foundMember);
+            
+            // Set the payment amount
+            setPaymentForm(prev => ({
+              ...prev,
+              amount: parseFloat(amount)
+            }));
+            
+            // Open the payment modal
+            setShowPaymentModal(true);
+            
+            // Remove the stored data
+            localStorage.removeItem('newMemberForPayment');
+            
+            // Show success message
+            setSuccess(`New member ${foundMember.full_name} created. Payment modal opened automatically.`);
+            setTimeout(() => setSuccess(''), 5000);
+          }
+        } catch (err) {
+          console.error('Error parsing newMemberForPayment data:', err);
+          localStorage.removeItem('newMemberForPayment');
+        }
+      }
     } catch (err) {
       setError('Failed to fetch adult members')
     } finally {
@@ -197,12 +230,63 @@ const Contributions = () => {
     const member = adults.find(m => m.id === memberId)
     setSelectedMember(member)
     
-    // Set default amount from payment amounts
-    const defaultAmount = paymentAmounts.find(pa => pa.is_default)
-    const initialAmount = defaultAmount ? defaultAmount.amount : (paymentAmounts.length > 0 ? paymentAmounts[0].amount : 100)
+    // Try to get the member's specific payment amount
+    let memberPaymentAmount = null;
+    
+    // First, check if the member has a preferred payment amount
+    if (member && member.preferred_payment_amount) {
+      memberPaymentAmount = member.preferred_payment_amount;
+    }
+    
+    // If no preferred amount, check for newly created members (existing logic)
+    if (memberPaymentAmount === null) {
+      const newMemberForPayment = localStorage.getItem('newMemberForPayment');
+      if (newMemberForPayment) {
+        try {
+          const { member: storedMember, amount } = JSON.parse(newMemberForPayment);
+          if (storedMember && storedMember.id === memberId) {
+            memberPaymentAmount = parseFloat(amount);
+            // Remove the stored data since we've used it
+            localStorage.removeItem('newMemberForPayment');
+          }
+        } catch (err) {
+          console.error('Error parsing newMemberForPayment data:', err);
+          localStorage.removeItem('newMemberForPayment');
+        }
+      }
+    }
+    
+    // If still no specific amount found for this member, check the persistent storage
+    if (memberPaymentAmount === null) {
+      try {
+        const memberPayments = JSON.parse(localStorage.getItem('memberPaymentAmounts') || '{}');
+        const memberPaymentData = memberPayments[memberId];
+        
+        if (memberPaymentData && memberPaymentData.amount) {
+          memberPaymentAmount = parseFloat(memberPaymentData.amount);
+        }
+      } catch (err) {
+        console.error('Error parsing memberPaymentAmounts data:', err);
+      }
+    }
+    
+    // If still no specific amount found for this member, use default or standard amount
+    if (memberPaymentAmount === null) {
+      // Try to get the default payment amount
+      const defaultAmount = paymentAmounts.find(pa => pa.is_default)
+      if (defaultAmount) {
+        memberPaymentAmount = defaultAmount.amount
+      } else if (paymentAmounts.length > 0) {
+        // Use the first available amount if no default is set
+        memberPaymentAmount = paymentAmounts[0].amount
+      } else {
+        // Fallback to $100 if no payment amounts are available
+        memberPaymentAmount = 100
+      }
+    }
     
     setPaymentForm({
-      amount: initialAmount,
+      amount: memberPaymentAmount,
       payment_date: new Date().toISOString().split('T')[0],
       payment_method: 'Cash',
       notes: '',
@@ -439,7 +523,6 @@ const Contributions = () => {
         <div className="flex justify-between items-center mb-6">
         <h1 className="text-3xl font-bold text-gray-900">Contribution Management</h1>
         <div className="flex items-center space-x-3">
-
           {paymentConfig.last_reset_date && (
             <div className="bg-blue-50 px-3 py-2 rounded-lg">
               <span className="text-sm font-medium text-blue-700">
@@ -447,12 +530,6 @@ const Contributions = () => {
               </span>
             </div>
           )}
-          <button
-            onClick={() => setShowAmountSettings(!showAmountSettings)}
-            className="bg-purple-600 hover:bg-purple-700 text-white px-4 py-2 rounded-md text-sm"
-          >
-            💰 Payment Amounts
-          </button>
           <button
             onClick={() => setShowConfig(!showConfig)}
             className="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-md text-sm"
@@ -823,18 +900,14 @@ const Contributions = () => {
               }} className="space-y-4">
                 <div>
                   <label className="block text-sm font-medium text-gray-700 mb-1">Amount *</label>
-                  <select
-                    value={paymentForm.amount}
-                    onChange={(e) => setPaymentForm({...paymentForm, amount: parseFloat(e.target.value)})}
-                    className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
-                    required
-                  >
-                    {paymentAmounts.map((pa) => (
-                      <option key={pa.amount_id} value={pa.amount}>
-                        ${pa.amount} - {pa.description}
-                      </option>
-                    ))}
-                  </select>
+                  <div className="w-full px-3 py-2 border border-gray-300 rounded-md bg-gray-100">
+                    ${paymentForm.amount}
+                  </div>
+                  <input 
+                    type="hidden" 
+                    name="amount" 
+                    value={paymentForm.amount} 
+                  />
                 </div>
                 
                 <div>

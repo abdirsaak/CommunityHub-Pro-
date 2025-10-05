@@ -30,6 +30,14 @@ const Members = () => {
   const [deletingMember, setDeletingMember] = useState(null)
   const [viewingMember, setViewingMember] = useState(null)
   const [connectionTest, setConnectionTest] = useState('')
+  const [showDeleteConfirm, setShowDeleteConfirm] = useState(false)
+  const [memberToDelete, setMemberToDelete] = useState(null)
+
+  // Payment amount states
+  const [paymentAmounts, setPaymentAmounts] = useState([])
+  const [selectedAmount, setSelectedAmount] = useState('')
+  const [showAmountModal, setShowAmountModal] = useState(false)
+  const [newAmountForm, setNewAmountForm] = useState({ amount: '', description: '', is_default: false })
 
   const API_BASE_URL = 'http://localhost:5000'
   const FALLBACK_URLS = ['http://localhost:5000']
@@ -65,6 +73,53 @@ const Members = () => {
     }
   }
   
+  // Fetch payment amounts
+  const fetchPaymentAmounts = async () => {
+    try {
+      const response = await axios.get(`${API_BASE_URL}/api/contributions/payment-amounts`, {
+        headers: { Authorization: `Bearer ${token}` }
+      })
+      setPaymentAmounts(response.data)
+      
+      // Set default amount if available
+      const defaultAmount = response.data.find(pa => pa.is_default)
+      if (defaultAmount) {
+        setSelectedAmount(defaultAmount.amount.toString())
+      } else if (response.data.length > 0) {
+        setSelectedAmount(response.data[0].amount.toString())
+      }
+    } catch (err) {
+      console.error('Failed to fetch payment amounts:', err)
+    }
+  }
+
+  // Cleanup old entries in localStorage (older than 30 days)
+  const cleanupOldPaymentAmounts = () => {
+    try {
+      const memberPayments = JSON.parse(localStorage.getItem('memberPaymentAmounts') || '{}');
+      const now = new Date();
+      const thirtyDaysAgo = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000);
+      
+      let updated = false;
+      for (const memberId in memberPayments) {
+        const entry = memberPayments[memberId];
+        if (entry.timestamp) {
+          const entryDate = new Date(entry.timestamp);
+          if (entryDate < thirtyDaysAgo) {
+            delete memberPayments[memberId];
+            updated = true;
+          }
+        }
+      }
+      
+      if (updated) {
+        localStorage.setItem('memberPaymentAmounts', JSON.stringify(memberPayments));
+      }
+    } catch (err) {
+      console.error('Error cleaning up old payment amounts:', err);
+    }
+  }
+
   useEffect(() => {
     if (!token) {
       setError('No authentication token found. Please login again.')
@@ -75,6 +130,8 @@ const Members = () => {
     // Check user permissions
     checkUserPermissions()
     fetchMembers()
+    fetchPaymentAmounts() // Fetch payment amounts when component loads
+    cleanupOldPaymentAmounts() // Clean up old entries
   }, [])
 
   useEffect(() => {
@@ -168,9 +225,16 @@ const Members = () => {
       setError('Valid age is required')
       return
     }
+    
+    // Validate payment amount is selected
+    if (!selectedAmount) {
+      setError('Please select a payment amount')
+      return
+    }
 
     // Try both FormData and JSON approaches
     let success = false
+    let newMemberData = null;
     
     // Method 1: Try FormData (for file uploads)
     if (selectedImage || !success) {
@@ -223,6 +287,7 @@ const Members = () => {
         country: 'Somali',
         gender: ''  // Reset gender field
       })
+      setSelectedAmount('') // Reset payment amount selection
       setSelectedImage(null)
       setImagePreview(null)
       
@@ -230,7 +295,7 @@ const Members = () => {
       if (isUpdate) {
         setSuccessMessage('Si sax ayad ugu bedeshay member ka')
       } else {
-        setSuccessMessage('Si sax ayad ugu dartay member ka')
+        setSuccessMessage('Si sax ayad ugu dartay member ka. Payment amount selected: $' + selectedAmount)
       }
       
       // Clear success message after 3 seconds
@@ -255,6 +320,11 @@ const Members = () => {
       console.log('- URL:', requestUrl)
       console.log('- Method:', method)
       console.log('- FormData keys:', Array.from(submitData.keys()))
+      
+      // Add preferred payment amount to the form data
+      if (selectedAmount) {
+        submitData.append('preferred_payment_amount', selectedAmount)
+      }
       
       const fetchOptions = {
         method: method,
@@ -304,6 +374,49 @@ const Members = () => {
       const responseData = await response.json()
       console.log('FormData member saved successfully:', responseData)
       console.log('=== FormData Submission Successful ===')
+      
+      // Store the selected payment amount for this member in localStorage
+      // This will persist the payment amount selection for future use
+      if (!editingId && selectedAmount && responseData.member) {
+        // For new members, store in the new format
+        const memberPaymentData = {
+          memberId: responseData.member.id,
+          amount: selectedAmount,
+          timestamp: new Date().toISOString()
+        };
+        
+        // Get existing payment amounts from localStorage
+        const existingPayments = JSON.parse(localStorage.getItem('memberPaymentAmounts') || '{}');
+        
+        // Add or update this member's payment amount
+        existingPayments[responseData.member.id] = memberPaymentData;
+        
+        // Save back to localStorage
+        localStorage.setItem('memberPaymentAmounts', JSON.stringify(existingPayments));
+        
+        // Also store for immediate use in Contributions page
+        localStorage.setItem('newMemberForPayment', JSON.stringify({
+          member: responseData.member,
+          amount: selectedAmount
+        }));
+      } else if (editingId && selectedAmount) {
+        // For existing members being updated, also update their payment amount
+        const memberPaymentData = {
+          memberId: editingId,
+          amount: selectedAmount,
+          timestamp: new Date().toISOString()
+        };
+        
+        // Get existing payment amounts from localStorage
+        const existingPayments = JSON.parse(localStorage.getItem('memberPaymentAmounts') || '{}');
+        
+        // Add or update this member's payment amount
+        existingPayments[editingId] = memberPaymentData;
+        
+        // Save back to localStorage
+        localStorage.setItem('memberPaymentAmounts', JSON.stringify(existingPayments));
+      }
+      
       return true
       
     } catch (err) {
@@ -340,10 +453,16 @@ const Members = () => {
       console.log('- Method:', method)
       console.log('- Data:', formData)
       
+      // Add preferred payment amount to the data
+      const requestData = {
+        ...formData,
+        preferred_payment_amount: selectedAmount
+      };
+      
       const response = await axios({
         method: method,
         url: requestUrl,
-        data: formData,
+        data: requestData,
         headers: {
           'Authorization': `Bearer ${token}`,
           'Content-Type': 'application/json'
@@ -352,6 +471,49 @@ const Members = () => {
       
       console.log('JSON member saved successfully:', response.data)
       console.log('=== JSON Submission Successful ===')
+      
+      // Store the selected payment amount for this member in localStorage
+      // This will persist the payment amount selection for future use
+      if (!editingId && selectedAmount && response.data.member) {
+        // For new members, store in the new format
+        const memberPaymentData = {
+          memberId: response.data.member.id,
+          amount: selectedAmount,
+          timestamp: new Date().toISOString()
+        };
+        
+        // Get existing payment amounts from localStorage
+        const existingPayments = JSON.parse(localStorage.getItem('memberPaymentAmounts') || '{}');
+        
+        // Add or update this member's payment amount
+        existingPayments[response.data.member.id] = memberPaymentData;
+        
+        // Save back to localStorage
+        localStorage.setItem('memberPaymentAmounts', JSON.stringify(existingPayments));
+        
+        // Also store for immediate use in Contributions page
+        localStorage.setItem('newMemberForPayment', JSON.stringify({
+          member: response.data.member,
+          amount: selectedAmount
+        }));
+      } else if (editingId && selectedAmount) {
+        // For existing members being updated, also update their payment amount
+        const memberPaymentData = {
+          memberId: editingId,
+          amount: selectedAmount,
+          timestamp: new Date().toISOString()
+        };
+        
+        // Get existing payment amounts from localStorage
+        const existingPayments = JSON.parse(localStorage.getItem('memberPaymentAmounts') || '{}');
+        
+        // Add or update this member's payment amount
+        existingPayments[editingId] = memberPaymentData;
+        
+        // Save back to localStorage
+        localStorage.setItem('memberPaymentAmounts', JSON.stringify(existingPayments));
+      }
+      
       return true
       
     } catch (err) {
@@ -388,12 +550,19 @@ const Members = () => {
     setAdding(true)
   }
 
-  const handleDelete = async (memberId) => {
-    if (!window.confirm('Ma hubtaa inaad tirtirto member kan?')) return
+  const handleDelete = async (member) => {
+    setMemberToDelete(member)
+    setShowDeleteConfirm(true)
+  }
 
-    setDeletingMember(memberId)
+  const confirmDelete = async () => {
+    if (!memberToDelete) return
+
+    setDeletingMember(memberToDelete.id)
+    setShowDeleteConfirm(false)
+    
     try {
-      await axios.delete(`${API_BASE_URL}/api/members/${memberId}`, {
+      await axios.delete(`${API_BASE_URL}/api/members/${memberToDelete.id}`, {
         headers: { Authorization: `Bearer ${token}` }
       })
       setSuccessMessage('Member deleted successfully')
@@ -404,7 +573,13 @@ const Members = () => {
       setError(err.response?.data?.message || 'Failed to delete member')
     } finally {
       setDeletingMember(null)
+      setMemberToDelete(null)
     }
+  }
+
+  const cancelDelete = () => {
+    setShowDeleteConfirm(false)
+    setMemberToDelete(null)
   }
 
   const handleView = (member) => {
@@ -430,6 +605,7 @@ const Members = () => {
       country: 'Somali',
       gender: ''  // Reset gender field
     })
+    setSelectedAmount('') // Reset payment amount selection
     setSelectedImage(null)
     setImagePreview(null)
   }
@@ -663,6 +839,34 @@ const Members = () => {
                       <option value="PhD">PhD</option>
                     </select>
                   </div>
+                  
+                  {/* Payment Amount Selection */}
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-1">Payment Amount *</label>
+                    <div className="flex space-x-2">
+                      <select
+                        value={selectedAmount}
+                        onChange={(e) => setSelectedAmount(e.target.value)}
+                        className="flex-1 px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+                        required
+                      >
+                        <option value="">Select Amount</option>
+                        {paymentAmounts.map((pa) => (
+                          <option key={pa.id} value={pa.amount}>
+                            ${pa.amount} - {pa.description}
+                          </option>
+                        ))}
+                      </select>
+                      <button
+                        type="button"
+                        onClick={() => setShowAmountModal(true)}
+                        className="bg-green-600 hover:bg-green-700 text-white px-3 py-2 rounded-md text-sm"
+                        title="Add New Amount"
+                      >
+                        +
+                      </button>
+                    </div>
+                  </div>
                 </div>
 
                 <div className="mb-4">
@@ -701,6 +905,87 @@ const Members = () => {
         </div>
       )}
 
+      {/* Payment Amount Modal */}
+      {showAmountModal && (
+        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center p-4 z-50">
+          <div className="bg-white rounded-lg max-w-md w-full">
+            <div className="p-6">
+              <div className="flex justify-between items-center mb-4">
+                <h3 className="text-lg font-semibold">Add New Payment Amount</h3>
+                <button 
+                  onClick={() => setShowAmountModal(false)}
+                  className="text-gray-500 hover:text-gray-700"
+                >
+                  <svg className="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+                  </svg>
+                </button>
+              </div>
+              
+              <form onSubmit={(e) => {
+                e.preventDefault();
+                addPaymentAmount();
+              }} className="space-y-4">
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">Amount ($) *</label>
+                  <input
+                    type="number"
+                    min="0"
+                    step="0.01"
+                    value={newAmountForm.amount}
+                    onChange={(e) => setNewAmountForm({...newAmountForm, amount: e.target.value === '' ? '' : parseFloat(e.target.value)})}
+                    className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+                    placeholder="Enter amount"
+                    required
+                  />
+                </div>
+                
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">Description *</label>
+                  <input
+                    type="text"
+                    value={newAmountForm.description}
+                    onChange={(e) => setNewAmountForm({...newAmountForm, description: e.target.value})}
+                    className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+                    placeholder="e.g., Standard Contribution"
+                    required
+                  />
+                </div>
+                
+                <div className="flex items-center">
+                  <input
+                    type="checkbox"
+                    id="is_default"
+                    checked={newAmountForm.is_default}
+                    onChange={(e) => setNewAmountForm({...newAmountForm, is_default: e.target.checked})}
+                    className="h-4 w-4 text-blue-600 focus:ring-blue-500 border-gray-300 rounded"
+                  />
+                  <label htmlFor="is_default" className="ml-2 block text-sm text-gray-700">
+                    Set as Default
+                  </label>
+                </div>
+                
+                <div className="flex justify-end space-x-2 mt-4">
+                  <button
+                    type="button"
+                    onClick={() => setShowAmountModal(false)}
+                    className="bg-gray-300 hover:bg-gray-400 text-gray-800 px-4 py-2 rounded-md"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="submit"
+                    className="bg-green-600 hover:bg-green-700 text-white px-4 py-2 rounded-md"
+                  >
+                    Add Amount
+                  </button>
+                </div>
+              </form>
+            </div>
+          </div>
+        </div>
+      )}
+
       <div className="bg-white shadow rounded-lg overflow-hidden">
         <div className="overflow-x-auto">
           <table className="min-w-full divide-y divide-gray-200">
@@ -711,6 +996,7 @@ const Members = () => {
                 <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Phone</th>
                 <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Country</th>
                 <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Gender</th>
+                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Payment Amount</th>
                 <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Actions</th>
               </tr>
             </thead>
@@ -753,6 +1039,9 @@ const Members = () => {
                     <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
                       {member.gender}
                     </td>
+                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
+                      {member.preferred_payment_amount ? `$${member.preferred_payment_amount}` : 'Not set'}
+                    </td>
                     <td className="px-6 py-4 whitespace-nowrap text-sm font-medium">
                       <button
                         onClick={() => handleView(member)}
@@ -769,7 +1058,7 @@ const Members = () => {
                             Edit
                           </button>
                           <button
-                            onClick={() => handleDelete(member.id)}
+                            onClick={() => handleDelete(member)}
                             disabled={deletingMember === member.id}
                             className="text-red-600 hover:text-red-900 disabled:opacity-50"
                           >
@@ -847,8 +1136,68 @@ const Members = () => {
                   <div className="mb-2">
                     <span className="font-medium">Join Date:</span> {viewingMember.join_date ? new Date(viewingMember.join_date).toLocaleDateString() : 'N/A'}
                   </div>
+                  <div className="mb-2">
+                    <span className="font-medium">Preferred Payment Amount:</span> {viewingMember.preferred_payment_amount ? `$${viewingMember.preferred_payment_amount}` : 'Not set'}
+                  </div>
                 </div>
               </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Delete Confirmation Modal */}
+      {showDeleteConfirm && memberToDelete && (
+        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center p-4 z-50">
+          <div className="bg-white rounded-lg max-w-md w-full p-6">
+            <div className="flex justify-between items-center mb-4">
+              <h3 className="text-lg font-semibold">Confirm Delete</h3>
+              <button 
+                onClick={cancelDelete}
+                className="text-gray-500 hover:text-gray-700"
+              >
+                <svg className="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+                </svg>
+              </button>
+            </div>
+            <div className="mb-4">
+              <p className="mb-4">Ma hubtaa inaad tirtirto memberkan?</p>
+              <div className="bg-gray-50 p-4 rounded-md">
+                <div className="flex items-center mb-2">
+                  {memberToDelete.member_image_url && (
+                    <img 
+                      src={getImageUrl(memberToDelete.member_image_url)} 
+                      alt={memberToDelete.full_name} 
+                      className="h-12 w-12 rounded-full object-cover mr-3"
+                    />
+                  )}
+                  <div>
+                    <div className="font-medium">{memberToDelete.full_name}</div>
+                    <div className="text-sm text-gray-600">Age: {memberToDelete.age}</div>
+                  </div>
+                </div>
+                <div className="text-sm">
+                  <div><span className="font-medium">Phone:</span> {memberToDelete.phone_number || 'N/A'}</div>
+                  <div><span className="font-medium">Email:</span> {memberToDelete.email || 'N/A'}</div>
+                </div>
+              </div>
+            </div>
+            <div className="flex justify-end space-x-2">
+              <button
+                type="button"
+                onClick={cancelDelete}
+                className="bg-gray-300 hover:bg-gray-400 text-gray-800 px-4 py-2 rounded-md"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={confirmDelete}
+                className="bg-red-600 hover:bg-red-700 text-white px-4 py-2 rounded-md"
+              >
+                Delete
+              </button>
             </div>
           </div>
         </div>

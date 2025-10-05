@@ -278,6 +278,7 @@ def get_adult_members():
                     'education_status': member.education_status,
                     'country': member.country,  # Add country field
                     'gender': member.gender,  # Add gender field
+                    'preferred_payment_amount': member.preferred_payment_amount,  # Add preferred payment amount
                     'has_paid': is_paid
                 })
             
@@ -300,6 +301,7 @@ def get_adult_members():
             'education_status': m.education_status,
             'country': m.country,  # Add country field
             'gender': m.gender,  # Add gender field
+            'preferred_payment_amount': m.preferred_payment_amount,  # Add preferred payment amount
             'has_paid': bool(m.has_paid)
         } for m in adult_members])
 
