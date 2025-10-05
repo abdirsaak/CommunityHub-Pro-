@@ -845,6 +845,30 @@ def get_member_payment_report(member_id):
                 'coverage_end_date': contribution.coverage_end_date.isoformat() if contribution.coverage_end_date else None
             }
             
+            # Check if this contribution should be included in the target year
+            # Include it if:
+            # 1. It has coverage dates that overlap with the target year, OR
+            # 2. It was paid in the target year (for payments without coverage dates)
+            include_contribution = False
+            
+            if contribution.coverage_start_date and contribution.coverage_end_date:
+                # Check if coverage dates overlap with target year
+                start_date = contribution.coverage_start_date
+                end_date = contribution.coverage_end_date
+                
+                # Include if coverage period overlaps with target year
+                if start_date.year <= target_year and end_date.year >= target_year:
+                    include_contribution = True
+            elif contribution.payment_date:
+                # For payments without coverage dates, check payment date
+                payment_date = contribution.payment_date.date()
+                if payment_date.year == target_year:
+                    include_contribution = True
+            
+            # Skip contributions that don't overlap with target year
+            if not include_contribution:
+                continue
+            
             # Track paid months based on coverage dates - only for target year
             if contribution.coverage_start_date and contribution.coverage_end_date:
                 # Add all months in the coverage period to paid_months for target year only
@@ -929,9 +953,9 @@ def get_member_payment_report(member_id):
         paid_month_names = [month_names[m-1] for m in paid_months_list]
         remaining_month_names = [month_names[m-1] for m in remaining_months]
         
-        # Calculate payment statistics
-        total_paid = sum(c.amount for c in contributions)
-        total_payments = len(contributions)
+        # Calculate payment statistics for the target year only
+        total_paid = sum(c['amount'] for c in contributions_data)
+        total_payments = len(contributions_data)
         
         return jsonify({
             'member': {
