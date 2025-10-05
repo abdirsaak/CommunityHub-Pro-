@@ -114,7 +114,7 @@ const MemberPaymentReport = () => {
     <div className="max-w-7xl mx-auto py-6 px-4 sm:px-6 lg:px-8">
       <div className="mb-8">
         <h1 className="text-3xl font-bold text-gray-900 mb-2">Member Payment Report</h1>
-        <p className="text-gray-600">Search for a member to view their payment history and coverage details</p>
+       
       </div>
 
       {error && (
@@ -142,7 +142,7 @@ const MemberPaymentReport = () => {
       )}
 
       {/* Search Section */}
-      <div className="bg-white shadow rounded-lg p-6 mb-88">
+      <div className="bg-white shadow rounded-lg p-6 mb-6">
         <div className="flex flex-col md:flex-row gap-4">
           <div className="flex-grow">
             <label htmlFor="search" className="block text-sm font-medium text-gray-700 mb-1">
@@ -207,13 +207,39 @@ const MemberPaymentReport = () => {
 
       {/* Member Report */}
       {memberReport && (
-        <div className="bg-white shadow rounded-lg overflow-hidden mt-0">
+        <div className="bg-white shadow rounded-lg overflow-hidden mt-6">
           {/* Member Info Header */}
           <div className="bg-gray-50 px-6 py-4 border-b border-gray-200">
             <div className="flex flex-col md:flex-row md:items-center md:justify-between">
               <div>
                 <h2 className="text-xl font-bold text-gray-900">{memberReport.member.full_name}</h2>
-                <div className="mt-1 grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2">
+                {/* Year Selection - Moved to be right below the member name */}
+                <div className="mt-2 flex items-center">
+                  <label htmlFor="year-select" className="text-sm font-medium text-gray-700 mr-2">
+                    Select Year:
+                  </label>
+                  <select
+                    id="year-select"
+                    value={selectedYear}
+                    onChange={(e) => {
+                      const year = parseInt(e.target.value);
+                      setSelectedYear(year);
+                      fetchMemberReport(selectedMember.id, year);
+                    }}
+                    className="block w-32 pl-3 pr-10 py-1 text-base border-gray-300 focus:outline-none focus:ring-blue-500 focus:border-blue-500 sm:text-sm rounded-md"
+                  >
+                    {/* Generate options for the last 5 years and next 2 years */}
+                    {Array.from({ length: 8 }, (_, i) => {
+                      const year = new Date().getFullYear() - 5 + i;
+                      return (
+                        <option key={year} value={year}>
+                          {year}
+                        </option>
+                      );
+                    })}
+                  </select>
+                </div>
+                <div className="mt-3 grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2">
                   <div className="flex items-center text-sm text-gray-500">
                     <svg className="flex-shrink-0 mr-1.5 h-5 w-5 text-gray-400" fill="currentColor" viewBox="0 0 20 20">
                       <path fillRule="evenodd" d="M10 9a3 3 0 100-6 3 3 0 000 6zm-7 9a7 7 0 1114 0H3z" clipRule="evenodd" />
@@ -260,7 +286,7 @@ const MemberPaymentReport = () => {
                 </div>
               </div>
               <div className="mt-4 md:mt-0">
-                <div className="flex space-x-4">
+                <div className="flex flex-wrap gap-4">
                   <div className="text-center">
                     <p className="text-sm font-medium text-gray-500">Total Payments</p>
                     <p className="text-lg font-bold text-gray-900">{memberReport.statistics.total_payments}</p>
@@ -272,7 +298,7 @@ const MemberPaymentReport = () => {
                   <div className="text-center">
                     <p className="text-sm font-medium text-gray-500">Avg Payment</p>
                     <p className="text-lg font-bold text-blue-600">${memberReport.statistics.average_payment.toFixed(2)}</p>
-                  </div> 
+                  </div>
                   {/* Financial Summary */}
                   {memberReport.financial_summary && (
                     <>
@@ -295,40 +321,9 @@ const MemberPaymentReport = () => {
             </div>
           </div>
 
-          {/* Year Selection */}
-          <div className="px-6 py-4 border-b border-gray-200 bg-gray-50">
-            <div className="flex items-center justify-between">
-              <h3 className="text-lg font-medium text-gray-900">Payment History</h3>
-              <div className="flex items-center space-x-2">
-                <label htmlFor="year-select" className="text-sm font-medium text-gray-700">
-                  Select Year:
-                </label>
-                <select
-                  id="year-select"
-                  value={selectedYear}
-                  onChange={(e) => {
-                    const year = parseInt(e.target.value);
-                    setSelectedYear(year);
-                    fetchMemberReport(selectedMember.id, year);
-                  }}
-                  className="block w-full pl-3 pr-10 py-2 text-base border-gray-300 focus:outline-none focus:ring-blue-500 focus:border-blue-500 sm:text-sm rounded-md"
-                >
-                  {/* Generate options for the last 5 years and next 2 years */}
-                  {Array.from({ length: 8 }, (_, i) => {
-                    const year = new Date().getFullYear() - 5 + i;
-                    return (
-                      <option key={year} value={year}>
-                        {year}
-                      </option>
-                    );
-                  })}
-                </select>
-              </div>
-            </div>
-          </div>
-
           {/* Payment History */}
           <div className="px-6 py-4">
+            <h3 className="text-lg font-medium text-gray-900 mb-4">Payment History</h3>
             {memberReport.contributions.length === 0 ? (
               <div className="text-center py-8">
                 <svg className="mx-auto h-12 w-12 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -393,7 +388,7 @@ const MemberPaymentReport = () => {
 
       {/* Financial Summary Section */}
       {memberReport && memberReport.financial_summary && (
-        <div className="bg-white shadow rounded-lg p-6 mt-6">
+        <div className="bg-white shadow rounded-lg p-6 mt-4">
           <h3 className="text-lg font-medium text-gray-900 mb-4">Financial Summary for {memberReport.target_year}</h3>
           <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
             <div className="bg-blue-50 p-4 rounded-lg">
@@ -455,7 +450,7 @@ const MemberPaymentReport = () => {
 
       {/* Paid and Remaining Months Section */}
       {memberReport && (
-        <div className="bg-white shadow rounded-lg p-6 mt-6">
+        <div className="bg-white shadow rounded-lg p-6 mt-4">
           <h3 className="text-lg font-medium text-gray-900 mb-4">Payment Status by Month for {memberReport.target_year || selectedYear}</h3>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
             {/* Paid Months */}
