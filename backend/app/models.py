@@ -54,6 +54,8 @@ class Member(db.Model):
     relationship_status = db.Column(db.String(20))
     education_status = db.Column(db.String(20))
     member_image_url = db.Column(db.String(255))
+    country = db.Column(db.String(50), default='Somali')  # New country field with default value
+    gender = db.Column(db.String(10))  # New gender field
     
     properties = db.relationship('Property', backref='member', lazy=True, cascade='all, delete-orphan')
     contributions = db.relationship('Contribution', backref='member', lazy=True, cascade='all, delete-orphan')

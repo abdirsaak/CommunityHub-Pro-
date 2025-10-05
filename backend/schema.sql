@@ -25,7 +25,8 @@ CREATE TABLE members (
     join_date DATE DEFAULT (CURRENT_DATE),
     has_paid TINYINT(1) DEFAULT 0,
     occupation_type VARCHAR(50),
-    member_image_url VARCHAR(255)
+    member_image_url VARCHAR(255),
+    country VARCHAR(50) DEFAULT 'Somali'
 );
 
 CREATE TABLE properties (

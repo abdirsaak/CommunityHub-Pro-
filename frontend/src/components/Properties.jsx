@@ -240,6 +240,21 @@ const Properties = () => {
     setDeletingProperty(null)
   }
 
+  const closeAddModal = () => {
+    setAdding(false)
+    setEditingId(null)
+    setCalculatedArea(0)
+    setFormData({
+      member_id: '',
+      property_type: 'Home',
+      location: '',
+      width: '',
+      length: '',
+      acre: '',
+      description: ''
+    })
+  }
+
   if (loading) return <div className="flex justify-center items-center h-64">Loading...</div>
 
   return (
@@ -264,150 +279,150 @@ const Properties = () => {
       {error && <div className="mb-4 p-3 bg-red-100 border border-red-400 text-red-700 rounded">{error}</div>}
       {successMessage && <div className="mb-4 p-3 bg-green-100 border border-green-400 text-green-700 rounded">{successMessage}</div>}
 
-      {adding || editingId ? (
-        <div className="bg-white shadow rounded-lg p-6 mb-6">
-          <h2 className="text-xl font-semibold mb-4">{editingId ? 'Edit Property' : 'Add New Property'}</h2>
-          <form onSubmit={handleSubmit} className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">Member</label>
-              <select
-                name="member_id"
-                required
-                className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
-                value={formData.member_id}
-                onChange={handleInputChange}
-              >
-                <option value="">Select Member</option>
-                {members.map(member => (
-                  <option key={member.id} value={member.id}>
-                    {member.full_name}
-                  </option>
-                ))}
-              </select>
-            </div>
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">Property Type</label>
-              <select
-                name="property_type"
-                required
-                className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
-                value={formData.property_type}
-                onChange={handleInputChange}
-              >
-                <option value="Home">Home</option>
-                <option value="Farm">Farm</option>
-              </select>
-            </div>
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">Location</label>
-              <input
-                type="text"
-                name="location"
-                className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
-                value={formData.location}
-                onChange={handleInputChange}
-              />
-            </div>
-            {formData.property_type === 'Home' && (
-              <>
+      {/* Add/Edit Property Modal */}
+      {adding && (
+        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
+          <div className="bg-white rounded-lg max-w-4xl w-full max-h-screen overflow-y-auto">
+            <div className="p-6">
+              <div className="flex justify-between items-center mb-4">
+                <h2 className="text-xl font-semibold">{editingId ? 'Edit Property' : 'Add New Property'}</h2>
+                <button
+                  onClick={closeAddModal}
+                  className="text-gray-400 hover:text-gray-600 text-xl font-bold"
+                >
+                  ×
+                </button>
+              </div>
+              <form onSubmit={handleSubmit} className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">Width (meters)</label>
-                  <input
-                    type="number"
-                    name="width"
-                    step="0.01"
+                  <label className="block text-sm font-medium text-gray-700 mb-1">Member</label>
+                  <select
+                    name="member_id"
+                    required
                     className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
-                    value={formData.width}
+                    value={formData.member_id}
+                    onChange={handleInputChange}
+                  >
+                    <option value="">Select Member</option>
+                    {members.map(member => (
+                      <option key={member.id} value={member.id}>
+                        {member.full_name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">Property Type</label>
+                  <select
+                    name="property_type"
+                    required
+                    className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+                    value={formData.property_type}
+                    onChange={handleInputChange}
+                  >
+                    <option value="Home">Home</option>
+                    <option value="Farm">Farm</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">Location</label>
+                  <input
+                    type="text"
+                    name="location"
+                    className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+                    value={formData.location}
                     onChange={handleInputChange}
                   />
                 </div>
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">Length (meters)</label>
-                  <input
-                    type="number"
-                    name="length"
-                    step="0.01"
-                    className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
-                    value={formData.length}
-                    onChange={handleInputChange}
-                  />
-                </div>
-              </>
-            )}
-            {formData.property_type === 'Farm' && (
-              <>
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">Hectares</label>
-                  <input
-                    type="number"
-                    name="acre"
-                    step="0.01"
-                    required={formData.property_type === 'Farm'}
-                    className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
-                    value={formData.acre}
-                    onChange={handleInputChange}
-                    placeholder="Enter hectares (e.g., 2.5)"
-                  />
-                  <p className="text-xs text-gray-500 mt-1">1 hectare = 100m × 100m = 10,000 square meters</p>
-                </div>
-                {calculatedArea > 0 && (
-                  <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-1">Total Square Meters</label>
-                    <div className="w-full px-3 py-2 bg-blue-50 border border-blue-200 rounded-md text-blue-900 font-medium">
-                      {calculatedArea.toLocaleString()} square meters
+                {formData.property_type === 'Home' && (
+                  <>
+                    <div>
+                      <label className="block text-sm font-medium text-gray-700 mb-1">Width (meters)</label>
+                      <input
+                        type="number"
+                        name="width"
+                        step="0.01"
+                        className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+                        value={formData.width}
+                        onChange={handleInputChange}
+                      />
                     </div>
-                    <p className="text-xs text-blue-600 mt-1">
-                      {formData.acre} hectare{parseFloat(formData.acre) !== 1 ? 's' : ''} = {calculatedArea.toLocaleString()} m²
-                    </p>
-                    <p className="text-xs text-gray-500 mt-1">
-                      Calculated as: {Math.sqrt(calculatedArea).toFixed(2)}m × {Math.sqrt(calculatedArea).toFixed(2)}m square
-                    </p>
-                  </div>
+                    <div>
+                      <label className="block text-sm font-medium text-gray-700 mb-1">Length (meters)</label>
+                      <input
+                        type="number"
+                        name="length"
+                        step="0.01"
+                        className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+                        value={formData.length}
+                        onChange={handleInputChange}
+                      />
+                    </div>
+                  </>
                 )}
-              </>
-            )}
-            <div className="md:col-span-2">
-              <label className="block text-sm font-medium text-gray-700 mb-1">Description</label>
-              <textarea
-                name="description"
-                rows="3"
-                className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
-                value={formData.description}
-                onChange={handleInputChange}
-              />
+                {formData.property_type === 'Farm' && (
+                  <>
+                    <div>
+                      <label className="block text-sm font-medium text-gray-700 mb-1">Hectares</label>
+                      <input
+                        type="number"
+                        name="acre"
+                        step="0.01"
+                        required={formData.property_type === 'Farm'}
+                        className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+                        value={formData.acre}
+                        onChange={handleInputChange}
+                        placeholder="Enter hectares (e.g., 2.5)"
+                      />
+                      <p className="text-xs text-gray-500 mt-1">1 hectare = 100m × 100m = 10,000 square meters</p>
+                    </div>
+                    {calculatedArea > 0 && (
+                      <div>
+                        <label className="block text-sm font-medium text-gray-700 mb-1">Total Square Meters</label>
+                        <div className="w-full px-3 py-2 bg-blue-50 border border-blue-200 rounded-md text-blue-900 font-medium">
+                          {calculatedArea.toLocaleString()} square meters
+                        </div>
+                        <p className="text-xs text-blue-600 mt-1">
+                          {formData.acre} hectare{parseFloat(formData.acre) !== 1 ? 's' : ''} = {calculatedArea.toLocaleString()} m²
+                        </p>
+                        <p className="text-xs text-gray-500 mt-1">
+                          Calculated as: {Math.sqrt(calculatedArea).toFixed(2)}m × {Math.sqrt(calculatedArea).toFixed(2)}m square
+                        </p>
+                      </div>
+                    )}
+                  </>
+                )}
+                <div className="md:col-span-2">
+                  <label className="block text-sm font-medium text-gray-700 mb-1">Description</label>
+                  <textarea
+                    name="description"
+                    rows="3"
+                    className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+                    value={formData.description}
+                    onChange={handleInputChange}
+                  />
+                </div>
+                <div className="md:col-span-2 flex space-x-3">
+                  <button
+                    type="submit"
+                    className="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-md"
+                  >
+                    {editingId ? 'Update Property' : 'Add Property'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={closeAddModal}
+                    className="bg-gray-300 hover:bg-gray-400 text-gray-800 px-4 py-2 rounded-md"
+                  >
+                    Cancel
+                  </button>
+                </div>
+              </form>
+              {error && <div className="mt-4 text-red-600 text-sm">{error}</div>}
             </div>
-            <div className="md:col-span-2 flex space-x-3">
-              <button
-                type="submit"
-                className="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-md"
-              >
-                {editingId ? 'Update Property' : 'Add Property'}
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setAdding(false)
-                  setEditingId(null)
-                  setCalculatedArea(0)
-                  setFormData({
-                    member_id: '',
-                    property_type: 'Home',
-                    location: '',
-                    width: '',
-                    length: '',
-                    acre: '',
-                    description: ''
-                  })
-                }}
-                className="bg-gray-300 hover:bg-gray-400 text-gray-800 px-4 py-2 rounded-md"
-              >
-                Cancel
-              </button>
-            </div>
-          </form>
-          {error && <div className="mt-4 text-red-600 text-sm">{error}</div>}
+          </div>
         </div>
-      ) : null}
+      )}
 
       <div className="bg-white shadow rounded-lg overflow-hidden">
         <table className="min-w-full divide-y divide-gray-200">

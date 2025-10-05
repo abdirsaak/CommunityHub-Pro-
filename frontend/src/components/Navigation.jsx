@@ -99,6 +99,9 @@ const Navigation = ({ onLogout }) => {
                   Contributions
                 </Link>
               )}
+              <Link to="/member-report" className="text-gray-300 hover:text-white px-3 py-2 rounded-md text-sm font-medium">
+                Payment Report
+              </Link>
               {hasPermission('communication') && (
                 <Link to="/communication" className="text-gray-300 hover:text-white px-3 py-2 rounded-md text-sm font-medium">
                   Communication
@@ -115,13 +118,7 @@ const Navigation = ({ onLogout }) => {
             </div>
           </div>
           <div className="flex items-center">
-            <span className="text-gray-300 mr-4">Welcome, {admin.full_name}</span>
-            <button
-              onClick={handleLogout}
-              className="bg-red-600 hover:bg-red-700 text-white px-3 py-2 rounded-md text-sm font-medium"
-            >
-              Logout
-            </button>
+            <span className="text-gray-300 mr-4">Hi, {admin.full_name}</span>
           </div>
         </div>
       </div>

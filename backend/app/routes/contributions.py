@@ -276,6 +276,8 @@ def get_adult_members():
                     'occupation_type': member.occupation_type,
                     'relationship_status': member.relationship_status,
                     'education_status': member.education_status,
+                    'country': member.country,  # Add country field
+                    'gender': member.gender,  # Add gender field
                     'has_paid': is_paid
                 })
             
@@ -296,6 +298,8 @@ def get_adult_members():
             'occupation_type': m.occupation_type,
             'relationship_status': m.relationship_status,
             'education_status': m.education_status,
+            'country': m.country,  # Add country field
+            'gender': m.gender,  # Add gender field
             'has_paid': bool(m.has_paid)
         } for m in adult_members])
 
@@ -504,6 +508,14 @@ def get_dashboard_data():
         ).scalar()
         current_not_paid = total_adults - current_paid
         
+        # Gender statistics for adults
+        total_male_adults = db.session.query(func.count(Member.member_id)).filter(
+            Member.age >= 15, Member.gender == 'Male'
+        ).scalar() or 0
+        total_female_adults = db.session.query(func.count(Member.member_id)).filter(
+            Member.age >= 15, Member.gender == 'Female'
+        ).scalar() or 0
+        
         # Occupation statistics
         total_employed = db.session.query(func.count(Member.member_id)).filter(
             Member.occupation_type == 'Employed'
@@ -633,6 +645,8 @@ def get_dashboard_data():
         return jsonify({
             'totalMembers': total_members,
             'totalAdults': total_adults,
+            'totalMaleAdults': total_male_adults,  # Add male adult count
+            'totalFemaleAdults': total_female_adults,  # Add female adult count
             'currentPaid': current_paid,
             'currentNotPaid': current_not_paid,
             'historicalPaid': historical_paid,

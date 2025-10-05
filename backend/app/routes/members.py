@@ -45,7 +45,8 @@ def get_members():
         'relationship_status': m.relationship_status,
         'education_status': m.education_status,
         'member_image_url': m.member_image_url,
-        'join_date': m.join_date.isoformat() if m.join_date else None
+        'join_date': m.join_date.isoformat() if m.join_date else None,
+        'country': m.country
     } for m in members])
 
 @members_bp.route('/', methods=['POST'])
@@ -102,6 +103,7 @@ def add_member():
             occupation_type = data.get('occupation_type')
             relationship_status = data.get('relationship_status')
             education_status = data.get('education_status')
+            country = data.get('country', 'Somali')  # Default to Somali
         else:
             full_name = data.get('full_name')
             age = int(data.get('age', 0)) if data.get('age') else 0
@@ -110,6 +112,7 @@ def add_member():
             occupation_type = data.get('occupation_type')
             relationship_status = data.get('relationship_status')
             education_status = data.get('education_status')
+            country = data.get('country', 'Somali')  # Default to Somali
         
         logger.info(f"Creating member with data: full_name={full_name}, age={age}, email={email}")
             
@@ -122,6 +125,7 @@ def add_member():
             occupation_type=occupation_type or None,
             relationship_status=relationship_status or None,
             education_status=education_status or None,
+            country=country,
             member_image_url=image_url,
             has_paid=False
         )
@@ -144,7 +148,8 @@ def add_member():
                 'relationship_status': new_member.relationship_status,
                 'education_status': new_member.education_status,
                 'member_image_url': new_member.member_image_url,
-                'join_date': new_member.join_date.isoformat() if new_member.join_date else None
+                'join_date': new_member.join_date.isoformat() if new_member.join_date else None,
+                'country': new_member.country
             }
         }), 201
     except IntegrityError as e:
@@ -180,7 +185,8 @@ def get_member(member_id):
         'relationship_status': member.relationship_status,
         'education_status': member.education_status,
         'member_image_url': member.member_image_url,
-        'join_date': member.join_date.isoformat() if member.join_date else None
+        'join_date': member.join_date.isoformat() if member.join_date else None,
+        'country': member.country
     })
 
 @members_bp.route('/<int:member_id>', methods=['PUT'])
@@ -222,6 +228,8 @@ def update_member(member_id):
                 member.relationship_status = value if value else None
             elif key == 'education_status':
                 member.education_status = value if value else None
+            elif key == 'country':
+                member.country = value if value else 'Somali'  # Default to Somali
             # has_paid field removed per requirements
         
         member.member_image_url = image_url
@@ -237,9 +245,12 @@ def update_member(member_id):
                 'phone_number': member.phone_number,
                 'address': member.address,
                 'occupation_type': member.occupation_type,
+                'relationship_status': member.relationship_status,
+                'education_status': member.education_status,
                 'member_image_url': member.member_image_url,
                 'has_paid': bool(member.has_paid),
-                'join_date': member.join_date.isoformat() if member.join_date else None
+                'join_date': member.join_date.isoformat() if member.join_date else None,
+                'country': member.country
             }
         })
     except IntegrityError:

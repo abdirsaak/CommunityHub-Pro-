@@ -18,7 +18,9 @@ const Members = () => {
     address: '',
     occupation_type: '',
     relationship_status: '',
-    education_status: ''
+    education_status: '',
+    country: 'Somali',
+    gender: ''  // Add gender field
   })
   const [selectedImage, setSelectedImage] = useState(null)
   const [imagePreview, setImagePreview] = useState(null)
@@ -217,7 +219,9 @@ const Members = () => {
         address: '',
         occupation_type: '',
         relationship_status: '',
-        education_status: ''
+        education_status: '',
+        country: 'Somali',
+        gender: ''  // Reset gender field
       })
       setSelectedImage(null)
       setImagePreview(null)
@@ -310,13 +314,13 @@ const Members = () => {
       
       if (err.name === 'TypeError' && err.message.includes('Failed to fetch')) {
         console.error('Network fetch failure detected')
-        setError('Network error with FormData approach. Will try alternative method.')
+        setError('Network error with FormData approach. Please check your connection.')
       } else if (err.name === 'SyntaxError') {
         console.error('JSON parsing error - server may have returned non-JSON response')
         setError('Server response error. Please check server logs.')
       } else {
         console.error('Other error type:', err.name)
-        setError('FormData submission error: ' + err.message)
+        setError(err.message || 'Failed to submit member data')
       }
       return false
     }
@@ -324,50 +328,44 @@ const Members = () => {
   
   const tryJsonSubmission = async () => {
     try {
-      console.log('Trying JSON fetch API...')
+      console.log('=== Starting JSON Submission ===')
+      console.log('Trying JSON axios approach...')
+      console.log('Token:', token ? token.substring(0, 20) + '...' : 'No token')
       
       const requestUrl = editingId ? `${API_BASE_URL}/api/members/${editingId}` : `${API_BASE_URL}/api/members`
-      const method = editingId ? 'PUT' : 'POST'
+      const method = editingId ? 'put' : 'post'
       
-      // Convert form data to JSON (no file upload in this method)
-      const jsonData = {
-        full_name: formData.full_name,
-        age: parseInt(formData.age),
-        email: formData.email || null,
-        phone_number: formData.phone_number || null,
-        address: formData.address || null,
-        occupation_type: formData.occupation_type || null,
-        has_paid: formData.has_paid
-      }
+      console.log('Request details:')
+      console.log('- URL:', requestUrl)
+      console.log('- Method:', method)
+      console.log('- Data:', formData)
       
-      console.log('JSON data:', jsonData)
-      
-      const response = await fetch(requestUrl, {
+      const response = await axios({
         method: method,
+        url: requestUrl,
+        data: formData,
         headers: {
           'Authorization': `Bearer ${token}`,
           'Content-Type': 'application/json'
-        },
-        body: JSON.stringify(jsonData)
+        }
       })
       
-      console.log('JSON Response:')
-      console.log('- Status:', response.status)
-      console.log('- Status Text:', response.statusText)
-      
-      if (!response.ok) {
-        const errorText = await response.text()
-        console.error('JSON error response:', errorText)
-        throw new Error(`HTTP ${response.status}: ${errorText}`)
-      }
-      
-      const responseData = await response.json()
-      console.log('JSON member saved successfully:', responseData)
+      console.log('JSON member saved successfully:', response.data)
+      console.log('=== JSON Submission Successful ===')
       return true
       
     } catch (err) {
-      console.error('JSON submission failed:', err)
-      setError('Failed to save member: ' + err.message)
+      console.error('=== JSON Submission Failed ===')
+      console.error('Error:', err)
+      
+      if (err.code === 'ERR_NETWORK') {
+        console.error('Network error detected')
+        setError('Network error with JSON approach. Please check your connection.')
+      } else {
+        const errorMessage = err.response?.data?.message || 'Failed to submit member data'
+        console.error('Server error:', errorMessage)
+        setError(errorMessage)
+      }
       return false
     }
   }
@@ -375,37 +373,49 @@ const Members = () => {
   const handleEdit = (member) => {
     setEditingId(member.id)
     setFormData({
-      full_name: member.full_name,
-      age: member.age,
+      full_name: member.full_name || '',
+      age: member.age || '',
       email: member.email || '',
       phone_number: member.phone_number || '',
       address: member.address || '',
       occupation_type: member.occupation_type || '',
       relationship_status: member.relationship_status || '',
-      education_status: member.education_status || ''
+      education_status: member.education_status || '',
+      country: member.country || 'Somali',
+      gender: member.gender || ''  // Add gender field
     })
-    setImagePreview(getImageUrl(member.member_image_url))
+    setImagePreview(member.member_image_url ? getImageUrl(member.member_image_url) : null)
     setAdding(true)
   }
 
-  const handleAddNewClick = () => {
-    setEditingId(null)
-    setFormData({
-      full_name: '',
-      age: '',
-      email: '',
-      phone_number: '',
-      address: '',
-      occupation_type: '',
-      relationship_status: '',
-      education_status: ''
-    })
-    setSelectedImage(null)
-    setImagePreview(null)
-    setAdding(true)
+  const handleDelete = async (memberId) => {
+    if (!window.confirm('Ma hubtaa inaad tirtirto member kan?')) return
+
+    setDeletingMember(memberId)
+    try {
+      await axios.delete(`${API_BASE_URL}/api/members/${memberId}`, {
+        headers: { Authorization: `Bearer ${token}` }
+      })
+      setSuccessMessage('Member deleted successfully')
+      setTimeout(() => setSuccessMessage(''), 3000)
+      await fetchMembers()
+    } catch (err) {
+      console.error('Delete error:', err)
+      setError(err.response?.data?.message || 'Failed to delete member')
+    } finally {
+      setDeletingMember(null)
+    }
   }
 
-  const handleCancel = () => {
+  const handleView = (member) => {
+    setViewingMember(member)
+  }
+
+  const closeModal = () => {
+    setViewingMember(null)
+  }
+
+  const closeAddModal = () => {
     setAdding(false)
     setEditingId(null)
     setFormData({
@@ -416,189 +426,76 @@ const Members = () => {
       address: '',
       occupation_type: '',
       relationship_status: '',
-      education_status: ''
+      education_status: '',
+      country: 'Somali',
+      gender: ''  // Reset gender field
     })
     setSelectedImage(null)
     setImagePreview(null)
   }
 
-  const handleDelete = async (id) => {
-    setDeletingMember(filteredMembers.find(m => m.id === id))
-  }
-
-  const confirmDelete = async () => {
-    if (!deletingMember) return
-    
-    try {
-      const response = await fetch(`${API_BASE_URL}/api/members/${deletingMember.id}`, {
-        method: 'DELETE',
-        headers: { Authorization: `Bearer ${token}` }
-      })
-      
-      if (response.ok) {
-        setSuccessMessage('Si sax ayad u tirtay member ka')
-        setTimeout(() => {
-          setSuccessMessage('')
-        }, 3000)
-        fetchMembers()
-      } else {
-        setError('Failed to delete member')
-      }
-    } catch (err) {
-      setError('Failed to delete member')
-    } finally {
-      setDeletingMember(null)
-    }
-  }
-
-  const cancelDelete = () => {
-    setDeletingMember(null)
-  }
-
-  
   const testConnection = async () => {
-    setConnectionTest('Testing connection...')
     try {
-      // Test 1: Simple test endpoint
-      console.log('Testing basic connectivity to:', `${API_BASE_URL}/test`)
-      const testResponse = await fetch(`${API_BASE_URL}/test`, {
-        method: 'GET'
-      })
-      
-      if (testResponse.ok) {
-        const testData = await testResponse.json()
-        setConnectionTest('✓ Basic connection successful! Testing API...')
-        
-        // Test 2: Login endpoint
-        const loginResponse = await fetch(`${API_BASE_URL}/api/auth/login`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ username: 'admin', password: 'admin123' })
-        })
-        
-        if (loginResponse.ok) {
-          const loginData = await loginResponse.json()
-          setConnectionTest('✓ Backend and API working perfectly!')
-          
-          // Test 3: Member endpoint
-          const testToken = loginData.access_token
-          const membersResponse = await fetch(`${API_BASE_URL}/api/members`, {
-            headers: { 'Authorization': `Bearer ${testToken}` }
-          })
-          
-          if (membersResponse.ok) {
-            setConnectionTest('✓ All endpoints working! Member creation should work now.')
-          } else {
-            setConnectionTest('✗ Members API failed: ' + membersResponse.status)
-          }
-        } else {
-          setConnectionTest('✗ Login API failed: ' + loginResponse.status)
-        }
+      setConnectionTest('Testing...')
+      const response = await fetch(`${API_BASE_URL}/test`)
+      if (response.ok) {
+        setConnectionTest('Connection successful!')
       } else {
-        setConnectionTest('✗ Basic connection failed: ' + testResponse.status + ' - ' + testResponse.statusText)
+        setConnectionTest(`Connection failed: ${response.status} ${response.statusText}`)
       }
     } catch (err) {
-      setConnectionTest('✗ Connection test failed: ' + err.message)
-      console.error('Connection test error:', err)
+      setConnectionTest(`Connection failed: ${err.message}`)
     }
   }
 
-  if (loading) return <div className="flex justify-center items-center h-64">Loading...</div>
+  if (loading) return (
+    <div className="flex justify-center items-center h-64">
+      <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-500"></div>
+    </div>
+  )
 
   return (
-    <div className="max-w-7xl mx-auto py-6 px-4 sm:px-6 lg:px-8">
+    <div className="container mx-auto px-4 py-8">
       <div className="flex justify-between items-center mb-6">
-        <h1 className="text-3xl font-bold text-gray-900">Members Management</h1>
-        {canWrite && (
-          <div className="flex space-x-3">
-            <button
-              onClick={async () => {
-                console.log('Testing basic connectivity...')
-                setConnectionTest('Testing connectivity...')
-                
-                for (const baseUrl of FALLBACK_URLS) {
-                  try {
-                    console.log(`Testing ${baseUrl}/test...`)
-                    const response = await fetch(`${baseUrl}/test`)
-                    if (response.ok) {
-                      const data = await response.json()
-                      console.log(`✓ ${baseUrl} works:`, data)
-                      setConnectionTest(`✓ ${baseUrl} is accessible!`)
-                      return
-                    } else {
-                      console.log(`✗ ${baseUrl} returned ${response.status}`)
-                    }
-                  } catch (error) {
-                    console.log(`✗ ${baseUrl} failed:`, error.message)
-                  }
-                }
-                setConnectionTest('✗ All URLs failed - backend not accessible')
-              }}
-              className="bg-red-600 hover:bg-red-700 text-white px-4 py-2 rounded-md text-sm"
-            >
-              Test URLs
-            </button>
-            <button
+        <h1 className="text-3xl font-bold text-gray-900">Members</h1>
+        <div className="flex space-x-2">
+          <button 
+            onClick={testConnection}
+            className="bg-gray-200 hover:bg-gray-300 text-gray-800 px-3 py-1 rounded text-sm"
+          >
+            Test Connection
+          </button>
+          {canWrite && (
+            <button 
               onClick={() => {
-                console.log('Direct test button clicked')
-                // Test direct FormData submission
-                const testSubmission = async () => {
-                  try {
-                    const testToken = localStorage.getItem('token')
-                    const testData = new FormData()
-                    testData.append('full_name', 'Button Test User')
-                    testData.append('age', '30')
-                    testData.append('email', 'buttontest@example.com')
-                    testData.append('has_paid', 'false')
-                    
-                    console.log('Making direct test request with robust fetch...')
-                    const response = await robustFetch('/api/members', {
-                      method: 'POST',
-                      headers: { 'Authorization': `Bearer ${testToken}` },
-                      body: testData
-                    })
-                    
-                    console.log('Direct button test result:', response.status, response.ok)
-                    if (response.ok) {
-                      const data = await response.json()
-                      console.log('Direct button test SUCCESS:', data)
-                      setConnectionTest('✓ Direct button test worked!')
-                      // Clean up
-                      fetch(`${API_BASE_URL}/api/members/${data.member.id}`, {
-                        method: 'DELETE',
-                        headers: { 'Authorization': `Bearer ${testToken}` }
-                      })
-                    } else {
-                      console.log('Direct button test FAILED')
-                      setConnectionTest('✗ Direct button test failed: ' + response.status)
-                    }
-                  } catch (err) {
-                    console.error('Direct button test ERROR:', err)
-                    setConnectionTest('✗ Direct button test error: ' + err.message)
-                  }
-                }
-                testSubmission()
+                setAdding(true)
+                setEditingId(null)
+                setFormData({
+                  full_name: '',
+                  age: '',
+                  email: '',
+                  phone_number: '',
+                  address: '',
+                  occupation_type: '',
+                  relationship_status: '',
+                  education_status: '',
+                  country: 'Somali',
+                  gender: ''  // Initialize gender field
+                })
+                setSelectedImage(null)
+                setImagePreview(null)
               }}
-              className="bg-green-600 hover:bg-green-700 text-white px-4 py-2 rounded-md text-sm"
+              className="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-md"
             >
-              Test Direct Submit
+              Add Member
             </button>
-            <button
-              onClick={handleAddNewClick}
-              className="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-md flex items-center"
-            >
-              <svg className="w-5 h-5 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 6v6m0 0v6m0-6h6m-6 0H6" />
-              </svg>
-              Add New Member
-            </button>
-          </div>
-        )}
+          )}
+        </div>
       </div>
 
-      {successMessage && (
-        <div className="mb-4 p-3 bg-green-100 border border-green-400 text-green-700 rounded">
-          {successMessage}
+      {connectionTest && (
+        <div className={`mb-4 p-3 rounded ${connectionTest.includes('successful') ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700'}`}>
+          {connectionTest}
         </div>
       )}
 
@@ -608,408 +505,350 @@ const Members = () => {
         </div>
       )}
 
-      {/* Search Input */}
-      <div className="mb-4 p-4 bg-gray-50 rounded-lg">
-        <div>
-          <label className="block text-sm font-medium text-gray-700 mb-1">Search by Name or Phone</label>
-          <input
-            type="text"
-            className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
-            placeholder="Enter name or phone number..."
-            value={searchTerm}
-            onChange={(e) => setSearchTerm(e.target.value)}
-          />
+      {successMessage && (
+        <div className="mb-4 p-3 bg-green-100 border border-green-400 text-green-700 rounded">
+          {successMessage}
         </div>
+      )}
+
+      <div className="mb-6">
+        <input
+          type="text"
+          placeholder="Search by name or phone number..."
+          value={searchTerm}
+          onChange={(e) => setSearchTerm(e.target.value)}
+          className="w-full px-4 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+        />
       </div>
 
-      {/* Add/Edit Member Modal */}
+      {/* Add Member Modal */}
       {adding && (
-        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
-          <div className="bg-white rounded-lg p-6 max-w-2xl w-full mx-4 max-h-screen overflow-y-auto">
-            <div className="flex justify-between items-center mb-4">
-              <h2 className="text-2xl font-bold text-gray-900">
-                {editingId ? 'Edit Member' : 'Add New Member'}
-              </h2>
-              <button
-                onClick={handleCancel}
-                className="text-gray-400 hover:text-gray-600 text-xl font-bold"
-              >
-                ×
-              </button>
-            </div>
-            
-            <form onSubmit={handleSubmit} className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Full Name *</label>
-                <input
-                  type="text"
-                  name="full_name"
-                  required
-                  className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
-                  value={formData.full_name}
-                  onChange={handleInputChange}
-                />
-              </div>
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Age *</label>
-                <input
-                  type="number"
-                  name="age"
-                  required
-                  min="1"
-                  className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
-                  value={formData.age}
-                  onChange={handleInputChange}
-                />
-              </div>
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Email</label>
-                <input
-                  type="email"
-                  name="email"
-                  className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
-                  value={formData.email}
-                  onChange={handleInputChange}
-                />
-              </div>
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Phone Number</label>
-                <input
-                  type="text"
-                  name="phone_number"
-                  className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
-                  value={formData.phone_number}
-                  onChange={handleInputChange}
-                />
-              </div>
-              <div className="md:col-span-2">
-                <label className="block text-sm font-medium text-gray-700 mb-1">Address</label>
-                <textarea
-                  name="address"
-                  rows="3"
-                  className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
-                  value={formData.address}
-                  onChange={handleInputChange}
-                />
-              </div>
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Occupation Type</label>
-                <select
-                  name="occupation_type"
-                  className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
-                  value={formData.occupation_type}
-                  onChange={handleInputChange}
+        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center p-4 z-50">
+          <div className="bg-white rounded-lg max-w-4xl w-full max-h-screen overflow-y-auto">
+            <div className="p-6">
+              <div className="flex justify-between items-center mb-4">
+                <h2 className="text-xl font-semibold">
+                  {editingId ? 'Edit Member' : 'Add New Member'}
+                </h2>
+                <button 
+                  onClick={closeAddModal}
+                  className="text-gray-500 hover:text-gray-700"
                 >
-                  <option value="">Select Occupation Type</option>
-                  <option value="Employed">Employed</option>
-                  <option value="Non employed">Non employed</option>
-                  <option value="Farmer">Farmer</option>
-                </select>
+                  <svg className="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+                  </svg>
+                </button>
               </div>
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Relationship Status</label>
-                <select
-                  name="relationship_status"
-                  className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
-                  value={formData.relationship_status}
-                  onChange={handleInputChange}
-                >
-                  <option value="">Select Relationship Status</option>
-                  <option value="Married">Married</option>
-                  <option value="Unmarried">Unmarried</option>
-                </select>
-              </div>
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Education Status</label>
-                <select
-                  name="education_status"
-                  className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
-                  value={formData.education_status}
-                  onChange={handleInputChange}
-                >
-                  <option value="">Select Education Status</option>
-                  <option value="Bachelor">Bachelor</option>
-                  <option value="Master">Master</option>
-                  <option value="PHD">PHD</option>
-                  <option value="School">School</option>
-                  <option value="Not educated">Not educated</option>
-                </select>
-              </div>
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Member Image</label>
-                <input
-                  type="file"
-                  name="image"
-                  accept="image/*"
-                  onChange={handleImageChange}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
-                />
-                {imagePreview && (
-                  <div className="mt-2">
-                    <img src={imagePreview} alt="Preview" className="w-32 h-32 object-cover rounded" />
+              <form onSubmit={handleSubmit} encType="multipart/form-data">
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-1">Full Name *</label>
+                    <input
+                      type="text"
+                      name="full_name"
+                      required
+                      value={formData.full_name}
+                      onChange={handleInputChange}
+                      className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+                    />
                   </div>
-                )}
-              </div>
-              <div className="md:col-span-2 flex space-x-3">
-                <button
-                  type="submit"
-                  className="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-md"
-                >
-                  {editingId ? 'Update Member' : 'Add Member'}
-                </button>
-                <button
-                  type="button"
-                  onClick={handleCancel}
-                  className="bg-gray-300 hover:bg-gray-400 text-gray-800 px-4 py-2 rounded-md"
-                >
-                  Cancel
-                </button>
-              </div>
-            </form>
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-1">Age *</label>
+                    <input
+                      type="number"
+                      name="age"
+                      required
+                      min="1"
+                      value={formData.age}
+                      onChange={handleInputChange}
+                      className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-1">Email</label>
+                    <input
+                      type="email"
+                      name="email"
+                      value={formData.email}
+                      onChange={handleInputChange}
+                      className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-1">Phone Number</label>
+                    <input
+                      type="text"
+                      name="phone_number"
+                      value={formData.phone_number}
+                      onChange={handleInputChange}
+                      className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-1">Address</label>
+                    <input
+                      type="text"
+                      name="address"
+                      value={formData.address}
+                      onChange={handleInputChange}
+                      className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-1">Country</label>
+                    <select
+                      name="country"
+                      value={formData.country}
+                      onChange={handleInputChange}
+                      className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+                    >
+                      <option value="Somali">Somali</option>
+                      <option value="Europe/America">Europe/America</option>
+                      <option value="Africa">Africa</option>
+                      <option value="Asia">Asia</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-1">Gender</label>
+                    <select
+                      name="gender"
+                      value={formData.gender}
+                      onChange={handleInputChange}
+                      className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+                    >
+                      <option value="">Select Gender</option>
+                      <option value="Male">Male</option>
+                      <option value="Female">Female</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-1">Occupation</label>
+                    <select
+                      name="occupation_type"
+                      value={formData.occupation_type}
+                      onChange={handleInputChange}
+                      className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+                    >
+                      <option value="">Select Occupation</option>
+                      <option value="Work">Work</option>
+                      <option value="Unwork">Unwork</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-1">Relationship Status</label>
+                    <select
+                      name="relationship_status"
+                      value={formData.relationship_status}
+                      onChange={handleInputChange}
+                      className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+                    >
+                      <option value="">Select Status</option>
+                      <option value="Married">Married</option>
+                      <option value="Single">Single</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-1">Education Status</label>
+                    <select
+                      name="education_status"
+                      value={formData.education_status}
+                      onChange={handleInputChange}
+                      className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+                    >
+                      <option value="">Select Education</option>
+                      <option value="Not Educated">Not Educated</option>
+                      <option value="School">School</option>
+                      <option value="Bachelor">Bachelor</option>
+                      <option value="Master">Master</option>
+                      <option value="PhD">PhD</option>
+                    </select>
+                  </div>
+                </div>
+
+                <div className="mb-4">
+                  <label className="block text-sm font-medium text-gray-700 mb-1">Member Image</label>
+                  <input
+                    type="file"
+                    accept="image/*"
+                    onChange={handleImageChange}
+                    className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  />
+                  {imagePreview && (
+                    <div className="mt-2">
+                      <img src={imagePreview} alt="Preview" className="h-32 w-32 object-cover rounded-md" />
+                    </div>
+                  )}
+                </div>
+
+                <div className="flex justify-end space-x-2">
+                  <button
+                    type="button"
+                    onClick={closeAddModal}
+                    className="bg-gray-300 hover:bg-gray-400 text-gray-800 px-4 py-2 rounded-md"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="submit"
+                    className="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-md"
+                  >
+                    {editingId ? 'Update Member' : 'Add Member'}
+                  </button>
+                </div>
+              </form>
+            </div>
           </div>
         </div>
       )}
 
       <div className="bg-white shadow rounded-lg overflow-hidden">
-        <table className="min-w-full divide-y divide-gray-200">
-          <thead className="bg-gray-50">
-            <tr>
-              <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Name</th>
-              <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Age</th>
-              <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Email</th>
-              <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Phone</th>
-              <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Address</th>
-              <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Paid</th>
-              <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Image</th>
-              <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Actions</th>
-            </tr>
-          </thead>
-          <tbody className="bg-white divide-y divide-gray-200">
-            {filteredMembers.map((member) => (
-              <tr key={member.id}>
-                <td className="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900">
-                  {member.full_name}
-                </td>
-                <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
-                  {member.age}
-                </td>
-                <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
-                  {member.email}
-                </td>
-                <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
-                  {member.phone_number}
-                </td>
-                <td className="px-6 py-4 text-sm text-gray-500">
-                  {member.address}
-                </td>
-                <td className="px-6 py-4 whitespace-nowrap text-sm">
-                  <span className={`px-2 inline-flex text-xs leading-5 font-semibold rounded-full ${
-                    member.has_paid ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800'
-                  }`}>
-                    {member.has_paid ? 'Paid' : 'Not Paid'}
-                  </span>
-                </td>
-                <td className="px-6 py-4 whitespace-nowrap text-sm">
-                  {member.member_image_url ? (
-                    <img src={getImageUrl(member.member_image_url)} alt="Member" className="w-12 h-12 object-cover rounded" />
-                  ) : (
-                    'No Image'
-                  )}
-                </td>
-                <td className="px-6 py-4 whitespace-nowrap text-sm font-medium space-x-2">
-                  <button
-                    onClick={() => setViewingMember(member)}
-                    className="text-blue-600 hover:text-blue-900"
-                    title="View Details"
-                  >
-                    👁️ View
-                  </button>
-                  {canWrite && (
-                    <>
-                      <button
-                        onClick={() => handleEdit(member)}
-                        className="text-indigo-600 hover:text-indigo-900"
-                      >
-                        Edit
-                      </button>
-                      <button
-                        onClick={() => handleDelete(member.id)}
-                        className="text-red-600 hover:text-red-900"
-                      >
-                        Delete
-                      </button>
-                    </>
-                  )}
-                </td>
+        <div className="overflow-x-auto">
+          <table className="min-w-full divide-y divide-gray-200">
+            <thead className="bg-gray-50">
+              <tr>
+                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Name</th>
+                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Age</th>
+                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Phone</th>
+                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Country</th>
+                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Gender</th>
+                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Actions</th>
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody className="bg-white divide-y divide-gray-200">
+              {filteredMembers.length === 0 ? (
+                <tr>
+                  <td colSpan="6" className="px-6 py-4 text-center text-gray-500">
+                    {searchTerm ? 'No members found matching your search' : 'No members found'}
+                  </td>
+                </tr>
+              ) : (
+                filteredMembers.map((member) => (
+                  <tr key={member.id}>
+                    <td className="px-6 py-4 whitespace-nowrap">
+                      <div className="flex items-center">
+                        {member.member_image_url && (
+                          <img 
+                            src={getImageUrl(member.member_image_url)} 
+                            alt={member.full_name} 
+                            className="h-10 w-10 rounded-full object-cover mr-3"
+                          />
+                        )}
+                        <div>
+                          <div className="text-sm font-medium text-gray-900">{member.full_name}</div>
+                          {member.email && (
+                            <div className="text-sm text-gray-500">{member.email}</div>
+                          )}
+                        </div>
+                      </div>
+                    </td>
+                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
+                      {member.age}
+                    </td>
+                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
+                      {member.phone_number}
+                    </td>
+                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
+                      {member.country}
+                    </td>
+                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
+                      {member.gender}
+                    </td>
+                    <td className="px-6 py-4 whitespace-nowrap text-sm font-medium">
+                      <button
+                        onClick={() => handleView(member)}
+                        className="text-blue-600 hover:text-blue-900 mr-3"
+                      >
+                        View
+                      </button>
+                      {canWrite && (
+                        <>
+                          <button
+                            onClick={() => handleEdit(member)}
+                            className="text-indigo-600 hover:text-indigo-900 mr-3"
+                          >
+                            Edit
+                          </button>
+                          <button
+                            onClick={() => handleDelete(member.id)}
+                            disabled={deletingMember === member.id}
+                            className="text-red-600 hover:text-red-900 disabled:opacity-50"
+                          >
+                            {deletingMember === member.id ? 'Deleting...' : 'Delete'}
+                          </button>
+                        </>
+                      )}
+                    </td>
+                  </tr>
+                ))
+              )}
+            </tbody>
+          </table>
+        </div>
       </div>
 
-      {/* Member View Modal */}
       {viewingMember && (
-        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
-          <div className="bg-white rounded-lg p-6 max-w-4xl w-full mx-4 max-h-screen overflow-y-auto">
-            <div className="flex justify-between items-center mb-4">
-              <h2 className="text-2xl font-bold text-gray-900">Member Details</h2>
-              <button
-                onClick={() => setViewingMember(null)}
-                className="text-gray-400 hover:text-gray-600 text-xl font-bold"
-              >
-                ×
-              </button>
-            </div>
-            
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-              {/* Member Image */}
-              <div className="flex justify-center">
-                {viewingMember.member_image_url ? (
-                  <img 
-                    src={getImageUrl(viewingMember.member_image_url)} 
-                    alt={viewingMember.full_name}
-                    className="w-48 h-48 object-cover rounded-lg border"
-                  />
-                ) : (
-                  <div className="w-48 h-48 bg-gray-200 rounded-lg border flex items-center justify-center">
-                    <span className="text-gray-500">No Image</span>
-                  </div>
-                )}
+        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center p-4 z-50">
+          <div className="bg-white rounded-lg max-w-2xl w-full max-h-screen overflow-y-auto">
+            <div className="p-6">
+              <div className="flex justify-between items-center mb-4">
+                <h3 className="text-xl font-bold">Member Details</h3>
+                <button 
+                  onClick={closeModal}
+                  className="text-gray-500 hover:text-gray-700"
+                >
+                  <svg className="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+                  </svg>
+                </button>
               </div>
               
-              {/* Member Information */}
-              <div className="space-y-4">
-                <div>
-                  <label className="block text-sm font-medium text-gray-700">Full Name</label>
-                  <p className="mt-1 text-sm text-gray-900 bg-gray-50 p-2 rounded">{viewingMember.full_name}</p>
-                </div>
-                
-                <div>
-                  <label className="block text-sm font-medium text-gray-700">Age</label>
-                  <p className="mt-1 text-sm text-gray-900 bg-gray-50 p-2 rounded">{viewingMember.age}</p>
-                </div>
-                
-                <div>
-                  <label className="block text-sm font-medium text-gray-700">Email</label>
-                  <p className="mt-1 text-sm text-gray-900 bg-gray-50 p-2 rounded">{viewingMember.email || 'Not provided'}</p>
-                </div>
-                
-                <div>
-                  <label className="block text-sm font-medium text-gray-700">Phone Number</label>
-                  <p className="mt-1 text-sm text-gray-900 bg-gray-50 p-2 rounded">{viewingMember.phone_number || 'Not provided'}</p>
-                </div>
-                
-                <div>
-                  <label className="block text-sm font-medium text-gray-700">Address</label>
-                  <p className="mt-1 text-sm text-gray-900 bg-gray-50 p-2 rounded">{viewingMember.address || 'Not provided'}</p>
-                </div>
-                
-                <div>
-                  <label className="block text-sm font-medium text-gray-700">Occupation Type</label>
-                  <p className="mt-1 text-sm text-gray-900 bg-gray-50 p-2 rounded">{viewingMember.occupation_type || 'Not provided'}</p>
-                </div>
-                
-                <div>
-                  <label className="block text-sm font-medium text-gray-700">Relationship Status</label>
-                  <p className="mt-1 text-sm text-gray-900 bg-gray-50 p-2 rounded">{viewingMember.relationship_status || 'Not provided'}</p>
-                </div>
-                
-                <div>
-                  <label className="block text-sm font-medium text-gray-700">Education Status</label>
-                  <p className="mt-1 text-sm text-gray-900 bg-gray-50 p-2 rounded">{viewingMember.education_status || 'Not provided'}</p>
-                </div>
-                
-                <div>
-                  <label className="block text-sm font-medium text-gray-700">Payment Status</label>
-                  <p className="mt-1">
-                    <span className={`px-3 py-1 text-sm font-semibold rounded-full ${
-                      viewingMember.has_paid ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800'
-                    }`}>
-                      {viewingMember.has_paid ? 'Paid' : 'Not Paid'}
-                    </span>
-                  </p>
-                </div>
-                
-                {viewingMember.registration_date && (
-                  <div>
-                    <label className="block text-sm font-medium text-gray-700">Registration Date</label>
-                    <p className="mt-1 text-sm text-gray-900 bg-gray-50 p-2 rounded">
-                      {new Date(viewingMember.registration_date).toLocaleDateString()}
-                    </p>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                {viewingMember.member_image_url && (
+                  <div className="mb-4">
+                    <img 
+                      src={getImageUrl(viewingMember.member_image_url)} 
+                      alt={viewingMember.full_name} 
+                      className="h-48 w-48 object-cover rounded-md mx-auto"
+                    />
                   </div>
                 )}
+                
+                <div>
+                  <div className="mb-2">
+                    <span className="font-medium">Full Name:</span> {viewingMember.full_name}
+                  </div>
+                  <div className="mb-2">
+                    <span className="font-medium">Age:</span> {viewingMember.age}
+                  </div>
+                  <div className="mb-2">
+                    <span className="font-medium">Email:</span> {viewingMember.email || 'N/A'}
+                  </div>
+                  <div className="mb-2">
+                    <span className="font-medium">Phone:</span> {viewingMember.phone_number || 'N/A'}
+                  </div>
+                  <div className="mb-2">
+                    <span className="font-medium">Address:</span> {viewingMember.address || 'N/A'}
+                  </div>
+                  <div className="mb-2">
+                    <span className="font-medium">Country:</span> {viewingMember.country}
+                  </div>
+                  <div className="mb-2">
+                    <span className="font-medium">Gender:</span> {viewingMember.gender || 'N/A'}
+                  </div>
+                  <div className="mb-2">
+                    <span className="font-medium">Occupation:</span> {viewingMember.occupation_type || 'N/A'}
+                  </div>
+                  <div className="mb-2">
+                    <span className="font-medium">Relationship Status:</span> {viewingMember.relationship_status || 'N/A'}
+                  </div>
+                  <div className="mb-2">
+                    <span className="font-medium">Education Status:</span> {viewingMember.education_status || 'N/A'}
+                  </div>
+                  <div className="mb-2">
+                    <span className="font-medium">Join Date:</span> {viewingMember.join_date ? new Date(viewingMember.join_date).toLocaleDateString() : 'N/A'}
+                  </div>
+                </div>
               </div>
-            </div>
-            
-            <div className="mt-6 flex justify-end space-x-3">
-              <button
-                onClick={() => {
-                  setViewingMember(null)
-                  handleEdit(viewingMember)
-                }}
-                className="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-md"
-              >
-                Edit Member
-              </button>
-              <button
-                onClick={() => setViewingMember(null)}
-                className="bg-gray-300 hover:bg-gray-400 text-gray-800 px-4 py-2 rounded-md"
-              >
-                Close
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* Delete Confirmation Modal */}
-      {deletingMember && (
-        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
-          <div className="bg-white rounded-lg p-6 max-w-md w-full mx-4">
-            <div className="flex items-center mb-4">
-              <div className="w-12 h-12 rounded-full bg-red-100 flex items-center justify-center mr-4">
-                <svg className="w-6 h-6 text-red-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-2.5L13.732 4c-.77-.833-1.732-.833-2.5 0L4.268 19.5c-.77.833.192 2.5 1.732 2.5z" />
-                </svg>
-              </div>
-              <div>
-                <h3 className="text-lg font-medium text-gray-900">Xaqiiji Tirista</h3>
-                <p className="text-sm text-gray-500">Ficilkan lama celin karo</p>
-              </div>
-            </div>
-            
-            <div className="mb-6">
-              <p className="text-gray-700 mb-2">
-                <span className="font-semibold">Ma rabtaa inad tirirtid memberkan?</span>
-              </p>
-              <div className="bg-gray-50 p-3 rounded-md">
-                <p className="text-sm text-gray-600">
-                  <span className="font-medium">Magaca:</span> {deletingMember.full_name}
-                </p>
-                <p className="text-sm text-gray-600">
-                  <span className="font-medium">Da'da:</span> {deletingMember.age} sanno
-                </p>
-                {deletingMember && deletingMember.email && (
-                  <p className="text-sm text-gray-600">
-                    <span className="font-medium">Email:</span> {deletingMember.email}
-                  </p>
-                )}
-              </div>
-            </div>
-            
-            <div className="flex space-x-3">
-              <button
-                onClick={confirmDelete}
-                className="flex-1 bg-red-600 hover:bg-red-700 text-white px-4 py-2 rounded-md font-medium transition-colors"
-              >
-                Haa, Tirtir
-              </button>
-              <button
-                onClick={cancelDelete}
-                className="flex-1 bg-gray-300 hover:bg-gray-400 text-gray-800 px-4 py-2 rounded-md font-medium transition-colors"
-              >
-                Maya, Jooji
-              </button>
             </div>
           </div>
         </div>

@@ -787,188 +787,146 @@ const Contributions = () => {
       {success && <div className="mb-4 p-3 bg-green-100 border border-green-400 text-green-700 rounded">{success}</div>}
 
       {/* Payment Modal */}
-      {showPaymentModal && selectedMember && (
-        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
-          <div className="bg-white rounded-lg p-6 w-full max-w-4xl mx-auto">
-            <div className="flex justify-between items-center mb-4">
-              <h3 className="text-lg font-semibold text-gray-900">
-                Record Payment for {selectedMember.full_name}
-              </h3>
-              <button
-                onClick={() => {
-                  setShowPaymentModal(false)
-                  setSelectedMember(null)
-                }}
-                className="text-gray-400 hover:text-gray-600"
-              >
-                <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
-                </svg>
-              </button>
-            </div>
-            
-            {/* Member Information */}
-            <div className="bg-gray-50 p-4 rounded-lg mb-6">
-              <h4 className="text-md font-medium text-gray-700 mb-2">Member Information</h4>
-              <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3 text-sm">
-                <div>
-                  <span className="font-medium text-gray-600">Age:</span> {selectedMember.age}
-                </div>
-                <div>
-                  <span className="font-medium text-gray-600">Occupation:</span> {selectedMember.occupation_type || 'N/A'}
-                </div>
-                <div>
-                  <span className="font-medium text-gray-600">Education:</span> {selectedMember.education_status || 'N/A'}
-                </div>
-                <div>
-                  <span className="font-medium text-gray-600">Relationship:</span> {selectedMember.relationship_status || 'N/A'}
-                </div>
-                <div>
-                  <span className="font-medium text-gray-600">Phone:</span> {selectedMember.phone_number || 'N/A'}
-                </div>
+      {showPaymentModal && (
+        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center p-4 z-50">
+          <div className="bg-white rounded-lg max-w-md w-full max-h-screen overflow-y-auto">
+            <div className="p-6">
+              <div className="flex justify-between items-center mb-4">
+                <h3 className="text-xl font-bold">Record Payment</h3>
+                <button 
+                  onClick={() => setShowPaymentModal(false)}
+                  className="text-gray-500 hover:text-gray-700"
+                >
+                  <svg className="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+                  </svg>
+                </button>
               </div>
-            </div>
-            
-            <div className="space-y-4">
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">
-                  Amount ($)
-                </label>
-                {paymentAmounts.length > 0 ? (
+              
+              {selectedMember && (
+                <div className="mb-4 p-3 bg-gray-50 rounded">
+                  <div className="font-medium">{selectedMember.full_name}</div>
+                  <div className="text-sm text-gray-600">Age: {selectedMember.age}</div>
+                  <div className="text-sm text-gray-600">Phone: {selectedMember.phone_number || 'N/A'}</div>
+                  {/* Display country field */}
+                  <div className="text-sm text-gray-600">Country: {selectedMember.country || 'N/A'}</div>
+                  {/* Display occupation and relationship with bold and red styling */}
+                  <div className="text-sm">
+                    <span className="font-bold text-red-600">Occupation:</span> 
+                    <span className="text-red-600"> {selectedMember.occupation_type || 'N/A'}</span>
+                  </div>
+                  <div className="text-sm">
+                    <span className="font-bold text-red-600">Relationship:</span> 
+                    <span className="text-red-600"> {selectedMember.relationship_status || 'N/A'}</span>
+                  </div>
+                </div>
+              )}
+              
+              <form onSubmit={(e) => {
+                e.preventDefault()
+                submitPayment()
+              }} className="space-y-4">
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">Amount *</label>
                   <select
                     value={paymentForm.amount}
                     onChange={(e) => setPaymentForm({...paymentForm, amount: parseFloat(e.target.value)})}
                     className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+                    required
                   >
-                    {paymentAmounts.map((amount) => (
-                      <option key={amount.id} value={amount.amount}>
-                        ${amount.amount} - {amount.description}
-                        {amount.is_default ? ' (Default)' : ''}
+                    {paymentAmounts.map((pa) => (
+                      <option key={pa.amount_id} value={pa.amount}>
+                        ${pa.amount} - {pa.description}
                       </option>
                     ))}
                   </select>
-                ) : (
+                </div>
+                
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">Payment Date *</label>
+                  <input
+                    type="date"
+                    value={paymentForm.payment_date}
+                    onChange={(e) => setPaymentForm({...paymentForm, payment_date: e.target.value})}
+                    className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+                    required
+                  />
+                </div>
+                
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">Payment Method</label>
+                  <select
+                    value={paymentForm.payment_method}
+                    onChange={(e) => setPaymentForm({...paymentForm, payment_method: e.target.value})}
+                    className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  >
+                    <option value="Cash">Cash</option>
+                    <option value="Bank Transfer">Bank Transfer</option>
+                    <option value="Mobile Money">Mobile Money</option>
+                    <option value="Check">Check</option>
+                    <option value="Other">Other</option>
+                  </select>
+                </div>
+                
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">Coverage Months</label>
                   <input
                     type="number"
-                    min="0"
-                    step="0.01"
-                    value={paymentForm.amount}
-                    onChange={(e) => setPaymentForm({...paymentForm, amount: parseFloat(e.target.value)})}
+                    min="1"
+                    value={paymentForm.coverage_months}
+                    onChange={(e) => setPaymentForm({...paymentForm, coverage_months: parseInt(e.target.value) || 1})}
                     className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
-                    placeholder="Enter amount"
                   />
-                )}
-                {paymentAmounts.length === 0 && (
-                  <p className="text-xs text-gray-500 mt-1">
-                    No preset amounts configured. You can add them in Payment Amounts settings.
-                  </p>
-                )}
-              </div>
-              
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">
-                  Payment Date
-                </label>
-                <input
-                  type="date"
-                  value={paymentForm.payment_date}
-                  onChange={(e) => setPaymentForm({...paymentForm, payment_date: e.target.value})}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
-                />
-              </div>
-              
-              <div className="border-t border-gray-200 pt-4">
-                <h4 className="text-sm font-medium text-gray-700 mb-2">Payment Coverage</h4>
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                </div>
+                
+                <div className="grid grid-cols-2 gap-4">
                   <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-1">
-                      Coverage Months
-                    </label>
+                    <label className="block text-sm font-medium text-gray-700 mb-1">Coverage Start Date</label>
                     <input
-                      type="number"
-                      min="1"
-                      max="24"
-                      value={paymentForm.coverage_months || 1}
-                      onChange={(e) => setPaymentForm({...paymentForm, coverage_months: parseInt(e.target.value) || 1})}
+                      type="date"
+                      value={paymentForm.coverage_start_date}
+                      onChange={(e) => setPaymentForm({...paymentForm, coverage_start_date: e.target.value})}
                       className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
-                      placeholder="Number of months covered"
                     />
-                    <p className="text-xs text-gray-500 mt-1">How many months this payment covers (1-24)</p>
                   </div>
-                  
                   <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-1">
-                      Custom Coverage Dates
-                    </label>
-                    <div className="flex space-x-2">
-                      <input
-                        type="date"
-                        value={paymentForm.coverage_start_date || ''}
-                        onChange={(e) => setPaymentForm({...paymentForm, coverage_start_date: e.target.value})}
-                        className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
-                        placeholder="Start date"
-                      />
-                      <span className="flex items-center text-gray-500">to</span>
-                      <input
-                        type="date"
-                        value={paymentForm.coverage_end_date || ''}
-                        onChange={(e) => setPaymentForm({...paymentForm, coverage_end_date: e.target.value})}
-                        className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
-                        placeholder="End date"
-                      />
-                    </div>
-                    <p className="text-xs text-gray-500 mt-1">Optional: Custom coverage period</p>
+                    <label className="block text-sm font-medium text-gray-700 mb-1">Coverage End Date</label>
+                    <input
+                      type="date"
+                      value={paymentForm.coverage_end_date}
+                      onChange={(e) => setPaymentForm({...paymentForm, coverage_end_date: e.target.value})}
+                      className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+                    />
                   </div>
                 </div>
-              </div>
-              
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">
-                  Payment Method
-                </label>
-                <select
-                  value={paymentForm.payment_method}
-                  onChange={(e) => setPaymentForm({...paymentForm, payment_method: e.target.value})}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
-                >
-                  <option value="Cash">Cash</option>
-                  <option value="Bank Transfer">Bank Transfer</option>
-                  <option value="Mobile Money">Mobile Money</option>
-                  <option value="Check">Check</option>
-                  <option value="Credit Card">Credit Card</option>
-                </select>
-              </div>
-              
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">
-                  Notes (Optional)
-                </label>
-                <textarea
-                  value={paymentForm.notes}
-                  onChange={(e) => setPaymentForm({...paymentForm, notes: e.target.value})}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
-                  rows="3"
-                  placeholder="Add any notes about this payment..."
-                />
-              </div>
-            </div>
-            
-            <div className="flex space-x-3 mt-6">
-              <button
-                onClick={submitPayment}
-                className="flex-1 bg-green-600 hover:bg-green-700 text-white px-4 py-2 rounded-md text-sm font-medium"
-              >
-                Record Payment
-              </button>
-              <button
-                onClick={() => {
-                  setShowPaymentModal(false)
-                  setSelectedMember(null)
-                }}
-                className="flex-1 bg-gray-300 hover:bg-gray-400 text-gray-800 px-4 py-2 rounded-md text-sm font-medium"
-              >
-                Cancel
-              </button>
+                
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">Notes</label>
+                  <textarea
+                    value={paymentForm.notes}
+                    onChange={(e) => setPaymentForm({...paymentForm, notes: e.target.value})}
+                    className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+                    rows="3"
+                    placeholder="Add any notes about this payment..."
+                  />
+                </div>
+                
+                <div className="flex space-x-3 mt-6">
+                  <button
+                    type="submit"
+                    className="flex-1 bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-md"
+                  >
+                    Record Payment
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setShowPaymentModal(false)}
+                    className="flex-1 bg-gray-300 hover:bg-gray-400 text-gray-800 px-4 py-2 rounded-md"
+                  >
+                    Cancel
+                  </button>
+                </div>
+              </form>
             </div>
           </div>
         </div>

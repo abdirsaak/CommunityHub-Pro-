@@ -192,7 +192,7 @@ const MemberPaymentReport = () => {
                   </div>
                   <div className="flex items-center text-sm text-gray-500">
                     <svg className="flex-shrink-0 mr-1.5 h-5 w-5 text-gray-400" fill="currentColor" viewBox="0 0 20 20">
-                      <path fillRule="evenodd" d="M10 11a2 2 0 100-4 2 2 0 000 4z" clipRule="evenodd" />
+                      <path fillRule="evenodd" d="M10 9a3 3 0 100-6 3 3 0 000 6zm-7 9a7 7 0 1114 0H3z" clipRule="evenodd" />
                     </svg>
                     {memberReport.member.address || 'No address'}
                   </div>
@@ -213,6 +213,12 @@ const MemberPaymentReport = () => {
                       <path fillRule="evenodd" d="M10 9a3 3 0 100-6 3 3 0 000 6zm-7 9a7 7 0 1114 0H3z" clipRule="evenodd" />
                     </svg>
                     Relationship: {memberReport.member.relationship_status || 'N/A'}
+                  </div>
+                  <div className="flex items-center text-sm text-gray-500">
+                    <svg className="flex-shrink-0 mr-1.5 h-5 w-5 text-gray-400" fill="currentColor" viewBox="0 0 20 20">
+                      <path fillRule="evenodd" d="M10 9a3 3 0 100-6 3 3 0 000 6zm-7 9a7 7 0 1114 0H3z" clipRule="evenodd" />
+                    </svg>
+                    Country: {memberReport.member.country || 'N/A'}
                   </div>
                 </div>
               </div>
