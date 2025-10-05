@@ -820,15 +820,16 @@ def get_member_payment_report(member_id):
     try:
         member = Member.query.get_or_404(member_id)
         
+        # Get the year parameter, default to current year
+        year_param = request.args.get('year')
+        target_year = int(year_param) if year_param and year_param.isdigit() else datetime.now().year
+        
         # Get all contributions for this member
         contributions = Contribution.query.filter_by(member_id=member_id).order_by(Contribution.payment_date.desc()).all()
         
         # Format contributions data
         contributions_data = []
         paid_months = set()  # Track which months have been paid
-        
-        # Get the current year for yearly reset logic
-        current_year = datetime.now().year
         
         for contribution in contributions:
             # Format contribution data
@@ -844,55 +845,73 @@ def get_member_payment_report(member_id):
                 'coverage_end_date': contribution.coverage_end_date.isoformat() if contribution.coverage_end_date else None
             }
             
-            # Track paid months based on coverage dates - only for current year
+            # Track paid months based on coverage dates - only for target year
             if contribution.coverage_start_date and contribution.coverage_end_date:
-                # Add all months in the coverage period to paid_months for current year only
+                # Add all months in the coverage period to paid_months for target year only
                 start_date = contribution.coverage_start_date
                 end_date = contribution.coverage_end_date
                 
-                # Only consider payments that overlap with the current year
-                if start_date.year <= current_year and end_date.year >= current_year:
-                    # Adjust start and end dates to be within current year
-                    if start_date.year < current_year:
-                        start_date = start_date.replace(year=current_year, month=1, day=1)
-                    if end_date.year > current_year:
-                        end_date = end_date.replace(year=current_year, month=12, day=31)
+                # Only consider payments that overlap with the target year
+                if start_date.year <= target_year and end_date.year >= target_year:
+                    # Adjust start and end dates to be within target year
+                    adjusted_start = start_date
+                    adjusted_end = end_date
                     
-                    # Iterate through each month in the coverage period for current year
-                    current = start_date
-                    while current <= end_date:
+                    # If start date is before target year, adjust to start of target year
+                    if start_date.year < target_year:
+                        adjusted_start = start_date.replace(year=target_year, month=1, day=1)
+                    # If start date is after target year, skip this contribution
+                    elif start_date.year > target_year:
+                        continue
+                        
+                    # If end date is after target year, adjust to end of target year
+                    if end_date.year > target_year:
+                        adjusted_end = end_date.replace(year=target_year, month=12, day=31)
+                    # If end date is before target year, skip this contribution
+                    elif end_date.year < target_year:
+                        continue
+                    
+                    # Iterate through each month in the coverage period for target year
+                    current = adjusted_start
+                    while current <= adjusted_end:
                         paid_months.add(current.month)
                         # Move to next month
                         if current.month == 12:
-                            break
+                            current = current.replace(year=current.year + 1, month=1, day=1)
                         else:
                             current = current.replace(month=current.month + 1)
+                            
             elif contribution.coverage_months and contribution.coverage_months > 0:
                 # If we only have coverage months, use payment date as start
                 if contribution.payment_date:
                     payment_date = contribution.payment_date.date()
                     
-                    # Only consider payments from the current year or that extend into current year
-                    if payment_date.year <= current_year:
+                    # Only consider payments from the target year
+                    if payment_date.year == target_year:
                         # Calculate the actual coverage period based on coverage_months
                         # Start from the payment date
                         current = payment_date
                         
-                        # If payment was made in a previous year, start counting from January of current year
-                        if current.year < current_year:
-                            current = current.replace(year=current_year, month=1, day=1)
-                        
-                        # Add coverage_months number of months, but only for current year
+                        # Add coverage_months number of months
                         months_added = 0
-                        while months_added < contribution.coverage_months and current.year == current_year:
-                            paid_months.add(current.month)
-                            months_added += 1
-                            # Move to next month
-                            if current.month == 12:
-                                # Move to next year, but we only want current year months
-                                break
+                        temp_date = current
+                        while months_added < contribution.coverage_months:
+                            # Only add months from the target year
+                            if temp_date.year == target_year:
+                                paid_months.add(temp_date.month)
+                                months_added += 1
                             else:
-                                current = current.replace(month=current.month + 1)
+                                # If we've moved to the next year, stop adding months
+                                break
+                                
+                            # Move to next month
+                            if temp_date.month == 12:
+                                # Move to next year
+                                temp_date = temp_date.replace(year=temp_date.year + 1, month=1, day=1)
+                            else:
+                                if temp_date.day > 28:  # Handle month-end edge cases
+                                    temp_date = temp_date.replace(day=28)
+                                temp_date = temp_date.replace(month=temp_date.month + 1)
             
             contributions_data.append(contribution_data)
         
@@ -927,6 +946,7 @@ def get_member_payment_report(member_id):
             'contributions': contributions_data,
             'paid_months': paid_month_names,
             'remaining_months': remaining_month_names,
+            'target_year': target_year,
             'statistics': {
                 'total_paid': float(total_paid),
                 'total_payments': total_payments,

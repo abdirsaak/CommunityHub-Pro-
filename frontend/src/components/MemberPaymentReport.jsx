@@ -10,6 +10,7 @@ const MemberPaymentReport = () => {
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
   const [success, setSuccess] = useState('')
+  const [selectedYear, setSelectedYear] = useState(new Date().getFullYear())
 
   const token = getAuthToken()
 
@@ -69,10 +70,10 @@ const MemberPaymentReport = () => {
     }
   }
 
-  const fetchMemberReport = async (memberId) => {
+  const fetchMemberReport = async (memberId, year = selectedYear) => {
     try {
       setLoading(true)
-      const response = await axios.get(`http://localhost:5000/api/contributions/member-report/${memberId}`, {
+      const response = await axios.get(`http://localhost:5000/api/contributions/member-report/${memberId}?year=${year}`, {
         headers: { Authorization: `Bearer ${token}` }
       })
       setMemberReport(response.data)
@@ -277,9 +278,40 @@ const MemberPaymentReport = () => {
             </div>
           </div>
 
+          {/* Year Selection */}
+          <div className="px-6 py-4 border-b border-gray-200 bg-gray-50">
+            <div className="flex items-center justify-between">
+              <h3 className="text-lg font-medium text-gray-900">Payment History</h3>
+              <div className="flex items-center space-x-2">
+                <label htmlFor="year-select" className="text-sm font-medium text-gray-700">
+                  Select Year:
+                </label>
+                <select
+                  id="year-select"
+                  value={selectedYear}
+                  onChange={(e) => {
+                    const year = parseInt(e.target.value);
+                    setSelectedYear(year);
+                    fetchMemberReport(selectedMember.id, year);
+                  }}
+                  className="block w-full pl-3 pr-10 py-2 text-base border-gray-300 focus:outline-none focus:ring-blue-500 focus:border-blue-500 sm:text-sm rounded-md"
+                >
+                  {/* Generate options for the last 5 years and next 2 years */}
+                  {Array.from({ length: 8 }, (_, i) => {
+                    const year = new Date().getFullYear() - 5 + i;
+                    return (
+                      <option key={year} value={year}>
+                        {year}
+                      </option>
+                    );
+                  })}
+                </select>
+              </div>
+            </div>
+          </div>
+
           {/* Payment History */}
           <div className="px-6 py-4">
-            <h3 className="text-lg font-medium text-gray-900 mb-4">Payment History</h3>
             {memberReport.contributions.length === 0 ? (
               <div className="text-center py-8">
                 <svg className="mx-auto h-12 w-12 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -345,7 +377,7 @@ const MemberPaymentReport = () => {
       {/* Paid and Remaining Months Section */}
       {memberReport && (
         <div className="bg-white shadow rounded-lg p-6 mt-6">
-          <h3 className="text-lg font-medium text-gray-900 mb-4">Payment Status by Month</h3>
+          <h3 className="text-lg font-medium text-gray-900 mb-4">Payment Status by Month for {memberReport.target_year || selectedYear}</h3>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
             {/* Paid Months */}
             <div>
@@ -442,7 +474,8 @@ const MemberPaymentReport = () => {
                   <li>Select a member from the search results to view their payment history</li>
                   <li>The report shows all payments made by the member, including coverage periods</li>
                   <li>Members who pay for multiple months will have coverage dates displayed</li>
-                  <li>The report now shows which months have been paid and which months remain for the current year</li>
+                  <li>Use the year dropdown to view payment status for any specific year</li>
+                  <li>The report shows which months have been paid and which months remain for the selected year</li>
                 </ul>
               </div>
             </div>
