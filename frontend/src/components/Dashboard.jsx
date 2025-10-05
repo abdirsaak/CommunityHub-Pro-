@@ -146,14 +146,14 @@ const Dashboard = () => {
 
   return (
     <div className="max-w-7xl mx-auto py-6 px-4 sm:px-6 lg:px-8">
-      <div className="flex justify-between items-center mb-6">
-        <h1 className="text-3xl font-bold text-gray-900">Dashboard</h1>
+      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 mb-6">
+        <h1 className="text-2xl sm:text-3xl font-bold text-gray-900">Dashboard</h1>
         <div className="flex items-center space-x-3">
-          <label className="text-sm font-medium text-gray-700">Period:</label>
+          <label className="text-sm font-medium text-gray-700 whitespace-nowrap">Period:</label>
           <select
             value={selectedPeriod}
             onChange={(e) => setSelectedPeriod(e.target.value)}
-            className="px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+            className="px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 text-sm"
           >
             <option value="all">All Time</option>
             <option value="current_month">Current Month</option>
@@ -165,12 +165,12 @@ const Dashboard = () => {
         </div>
       </div>
 
-      {error && <div className="mb-4 p-3 bg-red-100 border border-red-400 text-red-700 rounded">{error}</div>}
+      {error && <div className="mb-4 p-3 bg-red-100 border border-red-400 text-red-700 rounded text-sm">{error}</div>}
 
-      {/* Overview Cards */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-7 gap-6 mb-8">
+      {/* First Row - 4 cards */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-4">
         <div className="bg-white overflow-hidden shadow rounded-lg">
-          <div className="p-5">
+          <div className="p-4">
             <div className="flex items-center">
               <div className="flex-shrink-0">
                 <div className="w-8 h-8 bg-indigo-500 rounded-md flex items-center justify-center">
@@ -179,9 +179,9 @@ const Dashboard = () => {
                   </svg>
                 </div>
               </div>
-              <div className="ml-5 w-0 flex-1">
+              <div className="ml-4 w-0 flex-1">
                 <dl>
-                  <dt className="text-sm font-medium text-gray-500 truncate">Total Members</dt>
+                  <dt className="text-xs sm:text-sm font-medium text-gray-500 truncate">Total Members</dt>
                   <dd className="text-lg font-medium text-gray-900">{dashboardData.totalMembers}</dd>
                 </dl>
               </div>
@@ -190,7 +190,7 @@ const Dashboard = () => {
         </div>
 
         <div className="bg-white overflow-hidden shadow rounded-lg">
-          <div className="p-5">
+          <div className="p-4">
             <div className="flex items-center">
               <div className="flex-shrink-0">
                 <div className="w-8 h-8 bg-blue-500 rounded-md flex items-center justify-center">
@@ -199,9 +199,9 @@ const Dashboard = () => {
                   </svg>
                 </div>
               </div>
-              <div className="ml-5 w-0 flex-1">
+              <div className="ml-4 w-0 flex-1">
                 <dl>
-                  <dt className="text-sm font-medium text-gray-500 truncate">Total Adults</dt>
+                  <dt className="text-xs sm:text-sm font-medium text-gray-500 truncate">Total Adults</dt>
                   <dd className="text-lg font-medium text-gray-900">{dashboardData.totalAdults}</dd>
                 </dl>
               </div>
@@ -210,7 +210,7 @@ const Dashboard = () => {
         </div>
 
         <div className="bg-white overflow-hidden shadow rounded-lg">
-          <div className="p-5">
+          <div className="p-4">
             <div className="flex items-center">
               <div className="flex-shrink-0">
                 <div className="w-8 h-8 bg-blue-400 rounded-md flex items-center justify-center">
@@ -219,9 +219,9 @@ const Dashboard = () => {
                   </svg>
                 </div>
               </div>
-              <div className="ml-5 w-0 flex-1">
+              <div className="ml-4 w-0 flex-1">
                 <dl>
-                  <dt className="text-sm font-medium text-gray-500 truncate">Male Adults</dt>
+                  <dt className="text-xs sm:text-sm font-medium text-gray-500 truncate">Male Adults</dt>
                   <dd className="text-lg font-medium text-gray-900">{dashboardData.totalMaleAdults}</dd>
                 </dl>
               </div>
@@ -230,7 +230,7 @@ const Dashboard = () => {
         </div>
 
         <div className="bg-white overflow-hidden shadow rounded-lg">
-          <div className="p-5">
+          <div className="p-4">
             <div className="flex items-center">
               <div className="flex-shrink-0">
                 <div className="w-8 h-8 bg-pink-400 rounded-md flex items-center justify-center">
@@ -239,18 +239,21 @@ const Dashboard = () => {
                   </svg>
                 </div>
               </div>
-              <div className="ml-5 w-0 flex-1">
+              <div className="ml-4 w-0 flex-1">
                 <dl>
-                  <dt className="text-sm font-medium text-gray-500 truncate">Female Adults</dt>
+                  <dt className="text-xs sm:text-sm font-medium text-gray-500 truncate">Female Adults</dt>
                   <dd className="text-lg font-medium text-gray-900">{dashboardData.totalFemaleAdults}</dd>
                 </dl>
               </div>
             </div>
           </div>
         </div>
+      </div>
 
+      {/* Second Row - 3 cards */}
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-4">
         <div className="bg-white overflow-hidden shadow rounded-lg">
-          <div className="p-5">
+          <div className="p-4">
             <div className="flex items-center">
               <div className="flex-shrink-0">
                 <div className="w-8 h-8 bg-green-500 rounded-md flex items-center justify-center">
@@ -259,9 +262,9 @@ const Dashboard = () => {
                   </svg>
                 </div>
               </div>
-              <div className="ml-5 w-0 flex-1">
+              <div className="ml-4 w-0 flex-1">
                 <dl>
-                  <dt className="text-sm font-medium text-gray-500 truncate">Currently Paid</dt>
+                  <dt className="text-xs sm:text-sm font-medium text-gray-500 truncate">Currently Paid</dt>
                   <dd className="text-lg font-medium text-gray-900">{dashboardData.currentPaid}</dd>
                 </dl>
               </div>
@@ -270,7 +273,7 @@ const Dashboard = () => {
         </div>
 
         <div className="bg-white overflow-hidden shadow rounded-lg">
-          <div className="p-5">
+          <div className="p-4">
             <div className="flex items-center">
               <div className="flex-shrink-0">
                 <div className="w-8 h-8 bg-yellow-500 rounded-md flex items-center justify-center">
@@ -279,9 +282,9 @@ const Dashboard = () => {
                   </svg>
                 </div>
               </div>
-              <div className="ml-5 w-0 flex-1">
+              <div className="ml-4 w-0 flex-1">
                 <dl>
-                  <dt className="text-sm font-medium text-gray-500 truncate">Historical Payments</dt>
+                  <dt className="text-xs sm:text-sm font-medium text-gray-500 truncate">Historical Payments</dt>
                   <dd className="text-lg font-medium text-gray-900">{dashboardData.historicalPaid}</dd>
                 </dl>
               </div>
@@ -290,7 +293,7 @@ const Dashboard = () => {
         </div>
 
         <div className="bg-white overflow-hidden shadow rounded-lg">
-          <div className="p-5">
+          <div className="p-4">
             <div className="flex items-center">
               <div className="flex-shrink-0">
                 <div className="w-8 h-8 bg-green-600 rounded-md flex items-center justify-center">
@@ -299,9 +302,9 @@ const Dashboard = () => {
                   </svg>
                 </div>
               </div>
-              <div className="ml-5 w-0 flex-1">
+              <div className="ml-4 w-0 flex-1">
                 <dl>
-                  <dt className="text-sm font-medium text-gray-500 truncate">Total Revenue</dt>
+                  <dt className="text-xs sm:text-sm font-medium text-gray-500 truncate">Total Revenue</dt>
                   <dd className="text-lg font-medium text-gray-900">${dashboardData.totalRevenue}</dd>
                 </dl>
               </div>
@@ -310,10 +313,10 @@ const Dashboard = () => {
         </div>
       </div>
 
-      {/* Occupation Statistics */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
+      {/* Third Row - 3 cards */}
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-4">
         <div className="bg-white overflow-hidden shadow rounded-lg">
-          <div className="p-5">
+          <div className="p-4">
             <div className="flex items-center">
               <div className="flex-shrink-0">
                 <div className="w-8 h-8 bg-blue-400 rounded-md flex items-center justify-center">
@@ -322,9 +325,9 @@ const Dashboard = () => {
                   </svg>
                 </div>
               </div>
-              <div className="ml-5 w-0 flex-1">
+              <div className="ml-4 w-0 flex-1">
                 <dl>
-                  <dt className="text-sm font-medium text-gray-500 truncate">Total Employed</dt>
+                  <dt className="text-xs sm:text-sm font-medium text-gray-500 truncate">Total Employed</dt>
                   <dd className="text-lg font-medium text-gray-900">{dashboardData.totalEmployed}</dd>
                 </dl>
               </div>
@@ -333,7 +336,7 @@ const Dashboard = () => {
         </div>
 
         <div className="bg-white overflow-hidden shadow rounded-lg">
-          <div className="p-5">
+          <div className="p-4">
             <div className="flex items-center">
               <div className="flex-shrink-0">
                 <div className="w-8 h-8 bg-gray-400 rounded-md flex items-center justify-center">
@@ -342,9 +345,9 @@ const Dashboard = () => {
                   </svg>
                 </div>
               </div>
-              <div className="ml-5 w-0 flex-1">
+              <div className="ml-4 w-0 flex-1">
                 <dl>
-                  <dt className="text-sm font-medium text-gray-500 truncate">Total Not Employed</dt>
+                  <dt className="text-xs sm:text-sm font-medium text-gray-500 truncate">Total Not Employed</dt>
                   <dd className="text-lg font-medium text-gray-900">{dashboardData.totalNotEmployed}</dd>
                 </dl>
               </div>
@@ -353,7 +356,7 @@ const Dashboard = () => {
         </div>
 
         <div className="bg-white overflow-hidden shadow rounded-lg">
-          <div className="p-5">
+          <div className="p-4">
             <div className="flex items-center">
               <div className="flex-shrink-0">
                 <div className="w-8 h-8 bg-green-400 rounded-md flex items-center justify-center">
@@ -362,18 +365,21 @@ const Dashboard = () => {
                   </svg>
                 </div>
               </div>
-              <div className="ml-5 w-0 flex-1">
+              <div className="ml-4 w-0 flex-1">
                 <dl>
-                  <dt className="text-sm font-medium text-gray-500 truncate">Total Farmers</dt>
+                  <dt className="text-xs sm:text-sm font-medium text-gray-500 truncate">Total Farmers</dt>
                   <dd className="text-lg font-medium text-gray-900">{dashboardData.totalFarmers}</dd>
                 </dl>
               </div>
             </div>
           </div>
         </div>
+      </div>
 
+      {/* Fourth Row - 3 cards */}
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-4">
         <div className="bg-white overflow-hidden shadow rounded-lg">
-          <div className="p-5">
+          <div className="p-4">
             <div className="flex items-center">
               <div className="flex-shrink-0">
                 <div className="w-8 h-8 bg-purple-400 rounded-md flex items-center justify-center">
@@ -382,21 +388,18 @@ const Dashboard = () => {
                   </svg>
                 </div>
               </div>
-              <div className="ml-5 w-0 flex-1">
+              <div className="ml-4 w-0 flex-1">
                 <dl>
-                  <dt className="text-sm font-medium text-gray-500 truncate">Total Educated</dt>
+                  <dt className="text-xs sm:text-sm font-medium text-gray-500 truncate">Total Educated</dt>
                   <dd className="text-lg font-medium text-gray-900">{dashboardData.totalEducated}</dd>
                 </dl>
               </div>
             </div>
           </div>
         </div>
-      </div>
 
-      {/* Property Statistics */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
         <div className="bg-white overflow-hidden shadow rounded-lg">
-          <div className="p-5">
+          <div className="p-4">
             <div className="flex items-center">
               <div className="flex-shrink-0">
                 <div className="w-8 h-8 bg-purple-500 rounded-md flex items-center justify-center">
@@ -405,9 +408,9 @@ const Dashboard = () => {
                   </svg>
                 </div>
               </div>
-              <div className="ml-5 w-0 flex-1">
+              <div className="ml-4 w-0 flex-1">
                 <dl>
-                  <dt className="text-sm font-medium text-gray-500 truncate">Total Homes</dt>
+                  <dt className="text-xs sm:text-sm font-medium text-gray-500 truncate">Total Homes</dt>
                   <dd className="text-lg font-medium text-gray-900">{dashboardData.totalHomes}</dd>
                 </dl>
               </div>
@@ -416,7 +419,7 @@ const Dashboard = () => {
         </div>
 
         <div className="bg-white overflow-hidden shadow rounded-lg">
-          <div className="p-5">
+          <div className="p-4">
             <div className="flex items-center">
               <div className="flex-shrink-0">
                 <div className="w-8 h-8 bg-orange-500 rounded-md flex items-center justify-center">
@@ -425,18 +428,21 @@ const Dashboard = () => {
                   </svg>
                 </div>
               </div>
-              <div className="ml-5 w-0 flex-1">
+              <div className="ml-4 w-0 flex-1">
                 <dl>
-                  <dt className="text-sm font-medium text-gray-500 truncate">Total Farms</dt>
+                  <dt className="text-xs sm:text-sm font-medium text-gray-500 truncate">Total Farms</dt>
                   <dd className="text-lg font-medium text-gray-900">{dashboardData.totalFarms}</dd>
                 </dl>
               </div>
             </div>
           </div>
         </div>
+      </div>
 
+      {/* Fifth Row - 1 card */}
+      <div className="grid grid-cols-1 gap-4 mb-4">
         <div className="bg-white overflow-hidden shadow rounded-lg">
-          <div className="p-5">
+          <div className="p-4">
             <div className="flex items-center">
               <div className="flex-shrink-0">
                 <div className="w-8 h-8 bg-teal-500 rounded-md flex items-center justify-center">
@@ -445,9 +451,9 @@ const Dashboard = () => {
                   </svg>
                 </div>
               </div>
-              <div className="ml-5 w-0 flex-1">
+              <div className="ml-4 w-0 flex-1">
                 <dl>
-                  <dt className="text-sm font-medium text-gray-500 truncate">Total Hectares</dt>
+                  <dt className="text-xs sm:text-sm font-medium text-gray-500 truncate">Total Hectares</dt>
                   <dd className="text-lg font-medium text-gray-900">{dashboardData.totalHectares}</dd>
                 </dl>
               </div>
@@ -457,35 +463,35 @@ const Dashboard = () => {
       </div>
 
       {/* Recent Payments */}
-      <div className="bg-white shadow rounded-lg mb-8">
+      <div className="bg-white shadow rounded-lg mb-4">
         <div className="px-4 py-5 sm:p-6">
           <h3 className="text-lg leading-6 font-medium text-gray-900 mb-4">Recent Payments</h3>
           {dashboardData.recentPayments.length === 0 ? (
-            <p className="text-gray-500 text-center py-8">No recent payments found</p>
+            <p className="text-gray-500 text-center py-4 text-sm">No recent payments found</p>
           ) : (
             <div className="overflow-x-auto">
               <table className="min-w-full divide-y divide-gray-200">
                 <thead className="bg-gray-50">
                   <tr>
-                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Member</th>
-                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Amount</th>
-                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Time</th>
-                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Method</th>
-                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Status</th>
+                    <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Member</th>
+                    <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Amount</th>
+                    <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Time</th>
+                    <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Method</th>
+                    <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Status</th>
                   </tr>
                 </thead>
                 <tbody className="bg-white divide-y divide-gray-200">
                   {dashboardData.recentPayments.map((payment, index) => (
                     <tr key={index}>
-                      <td className="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900">
+                      <td className="px-4 py-3 whitespace-nowrap text-sm font-medium text-gray-900 max-w-xs truncate">
                         {payment.member_name}
                       </td>
-                      <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
+                      <td className="px-4 py-3 whitespace-nowrap text-sm text-gray-500">
                         ${payment.amount}
                       </td>
-                      <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
+                      <td className="px-4 py-3 whitespace-nowrap text-sm text-gray-500">
                         <div className="flex flex-col">
-                          <span className="font-medium text-gray-900">
+                          <span className="font-medium text-gray-900 text-xs sm:text-sm">
                             {formatRelativeTime(payment.payment_date)}
                           </span>
                           <span className="text-xs text-gray-400">
@@ -493,10 +499,10 @@ const Dashboard = () => {
                           </span>
                         </div>
                       </td>
-                      <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
-                        {payment.payment_method}
+                      <td className="px-4 py-3 whitespace-nowrap text-sm text-gray-500">
+                        <span className="truncate">{payment.payment_method}</span>
                       </td>
-                      <td className="px-6 py-4 whitespace-nowrap">
+                      <td className="px-4 py-3 whitespace-nowrap">
                         <span className="inline-flex px-2 py-1 text-xs font-semibold rounded-full bg-green-100 text-green-800">
                           {payment.payment_status}
                         </span>
@@ -511,7 +517,7 @@ const Dashboard = () => {
       </div>
 
       {/* Payment Analysis */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
         {/* Payment Status Distribution */}
         <div className="bg-white shadow rounded-lg">
           <div className="px-4 py-5 sm:p-6">
@@ -520,7 +526,7 @@ const Dashboard = () => {
               <div className="flex items-center justify-between">
                 <span className="text-sm font-medium text-gray-700">Currently Paid Members</span>
                 <div className="flex items-center">
-                  <div className="w-32 bg-gray-200 rounded-full h-2 mr-3">
+                  <div className="w-24 sm:w-32 bg-gray-200 rounded-full h-2 mr-3">
                     <div 
                       className="bg-green-600 h-2 rounded-full" 
                       style={{ width: `${dashboardData.totalAdults > 0 ? (dashboardData.currentPaid / dashboardData.totalAdults) * 100 : 0}%` }}
@@ -532,7 +538,7 @@ const Dashboard = () => {
               <div className="flex items-center justify-between">
                 <span className="text-sm font-medium text-gray-700">Currently Not Paid</span>
                 <div className="flex items-center">
-                  <div className="w-32 bg-gray-200 rounded-full h-2 mr-3">
+                  <div className="w-24 sm:w-32 bg-gray-200 rounded-full h-2 mr-3">
                     <div 
                       className="bg-red-500 h-2 rounded-full" 
                       style={{ width: `${dashboardData.totalAdults > 0 ? (dashboardData.currentNotPaid / dashboardData.totalAdults) * 100 : 0}%` }}
@@ -544,7 +550,7 @@ const Dashboard = () => {
               <div className="flex items-center justify-between">
                 <span className="text-sm font-medium text-gray-700">Total Historical Payments</span>
                 <div className="flex items-center">
-                  <div className="w-32 bg-gray-200 rounded-full h-2 mr-3">
+                  <div className="w-24 sm:w-32 bg-gray-200 rounded-full h-2 mr-3">
                     <div className="bg-blue-500 h-2 rounded-full w-full"></div>
                   </div>
                   <span className="text-sm text-gray-900">{dashboardData.historicalPaid}</span>
@@ -558,7 +564,7 @@ const Dashboard = () => {
         <div className="bg-white shadow rounded-lg">
           <div className="px-4 py-5 sm:p-6">
             <h3 className="text-lg leading-6 font-medium text-gray-900 mb-4">Quick Statistics</h3>
-            <dl className="space-y-4">
+            <dl className="space-y-3">
               <div className="flex justify-between">
                 <dt className="text-sm font-medium text-gray-500">Payment Rate (Current)</dt>
                 <dd className="text-sm text-gray-900">
