@@ -957,6 +957,19 @@ def get_member_payment_report(member_id):
         total_paid = sum(c['amount'] for c in contributions_data)
         total_payments = len(contributions_data)
         
+        # Get the member's preferred payment amount
+        preferred_amount = member.preferred_payment_amount or 0
+        
+        # Calculate expected annual amount (preferred amount * 12 months)
+        expected_annual_amount = preferred_amount * 12
+        
+        # Calculate remaining amount for the year
+        remaining_amount = expected_annual_amount - total_paid
+        
+        # Ensure remaining amount is not negative
+        if remaining_amount < 0:
+            remaining_amount = 0
+        
         return jsonify({
             'member': {
                 'id': member.member_id,
@@ -970,12 +983,18 @@ def get_member_payment_report(member_id):
                 'education_status': member.education_status,
                 'relationship_status': member.relationship_status,
                 'occupation_type': member.occupation_type,
-                'gender': member.gender
+                'gender': member.gender,
+                'preferred_payment_amount': member.preferred_payment_amount
             },
             'contributions': contributions_data,
             'paid_months': paid_month_names,
             'remaining_months': remaining_month_names,
             'target_year': target_year,
+            'financial_summary': {
+                'expected_annual_amount': float(expected_annual_amount),
+                'total_paid': float(total_paid),
+                'remaining_amount': float(remaining_amount)
+            },
             'statistics': {
                 'total_paid': float(total_paid),
                 'total_payments': total_payments,

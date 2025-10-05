@@ -142,7 +142,7 @@ const MemberPaymentReport = () => {
       )}
 
       {/* Search Section */}
-      <div className="bg-white shadow rounded-lg p-6 mb-8">
+      <div className="bg-white shadow rounded-lg p-6 mb-88">
         <div className="flex flex-col md:flex-row gap-4">
           <div className="flex-grow">
             <label htmlFor="search" className="block text-sm font-medium text-gray-700 mb-1">
@@ -207,7 +207,7 @@ const MemberPaymentReport = () => {
 
       {/* Member Report */}
       {memberReport && (
-        <div className="bg-white shadow rounded-lg overflow-hidden">
+        <div className="bg-white shadow rounded-lg overflow-hidden mt-0">
           {/* Member Info Header */}
           <div className="bg-gray-50 px-6 py-4 border-b border-gray-200">
             <div className="flex flex-col md:flex-row md:items-center md:justify-between">
@@ -272,7 +272,24 @@ const MemberPaymentReport = () => {
                   <div className="text-center">
                     <p className="text-sm font-medium text-gray-500">Avg Payment</p>
                     <p className="text-lg font-bold text-blue-600">${memberReport.statistics.average_payment.toFixed(2)}</p>
-                  </div>
+                  </div> 
+                  {/* Financial Summary */}
+                  {memberReport.financial_summary && (
+                    <>
+                      <div className="text-center">
+                        <p className="text-sm font-medium text-gray-500">Expected Annual</p>
+                        <p className="text-lg font-bold text-gray-900">
+                          ${memberReport.financial_summary.expected_annual_amount.toFixed(2)}
+                        </p>
+                      </div>
+                      <div className="text-center">
+                        <p className="text-sm font-medium text-gray-500">Amount Remaining</p>
+                        <p className={`text-lg font-bold ${memberReport.financial_summary.remaining_amount > 0 ? 'text-red-600' : 'text-green-600'}`}>
+                          ${memberReport.financial_summary.remaining_amount.toFixed(2)}
+                        </p>
+                      </div>
+                    </>
+                  )}
                 </div>
               </div>
             </div>
@@ -370,6 +387,68 @@ const MemberPaymentReport = () => {
                 </table>
               </div>
             )}
+          </div>
+        </div>
+      )}
+
+      {/* Financial Summary Section */}
+      {memberReport && memberReport.financial_summary && (
+        <div className="bg-white shadow rounded-lg p-6 mt-6">
+          <h3 className="text-lg font-medium text-gray-900 mb-4">Financial Summary for {memberReport.target_year}</h3>
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+            <div className="bg-blue-50 p-4 rounded-lg">
+              <div className="text-sm font-medium text-blue-700">Expected Annual Payment</div>
+              <div className="text-2xl font-bold text-blue-900 mt-1">
+                ${memberReport.financial_summary.expected_annual_amount.toFixed(2)}
+              </div>
+              <div className="text-xs text-blue-600 mt-1">
+                Based on ${memberReport.member.preferred_payment_amount || 0} × 12 months
+              </div>
+            </div>
+            
+            <div className="bg-green-50 p-4 rounded-lg">
+              <div className="text-sm font-medium text-green-700">Amount Paid This Year</div>
+              <div className="text-2xl font-bold text-green-900 mt-1">
+                ${memberReport.financial_summary.total_paid.toFixed(2)}
+              </div>
+              <div className="text-xs text-green-600 mt-1">
+                {memberReport.statistics.total_payments} payment(s) made
+              </div>
+            </div>
+            
+            <div className={`p-4 rounded-lg ${memberReport.financial_summary.remaining_amount > 0 ? 'bg-red-50' : 'bg-green-50'}`}>
+              <div className={`text-sm font-medium ${memberReport.financial_summary.remaining_amount > 0 ? 'text-red-700' : 'text-green-700'}`}>
+                Amount Remaining
+              </div>
+              <div className={`text-2xl font-bold mt-1 ${memberReport.financial_summary.remaining_amount > 0 ? 'text-red-900' : 'text-green-900'}`}>
+                ${memberReport.financial_summary.remaining_amount.toFixed(2)}
+              </div>
+              <div className={`text-xs mt-1 ${memberReport.financial_summary.remaining_amount > 0 ? 'text-red-600' : 'text-green-600'}`}>
+                {memberReport.financial_summary.remaining_amount > 0 
+                  ? `${((memberReport.financial_summary.remaining_amount / memberReport.financial_summary.expected_annual_amount) * 100).toFixed(1)}% of annual payment` 
+                  : 'All payments completed for this year'}
+              </div>
+            </div>
+          </div>
+          
+          {/* Progress Visualization */}
+          <div className="mt-6">
+            <div className="flex justify-between text-sm text-gray-600 mb-1">
+              <span>Payment Progress</span>
+              <span>
+                {memberReport.financial_summary.total_paid > 0 
+                  ? ((memberReport.financial_summary.total_paid / memberReport.financial_summary.expected_annual_amount) * 100).toFixed(1) 
+                  : 0}%
+              </span>
+            </div>
+            <div className="w-full bg-gray-200 rounded-full h-4">
+              <div 
+                className="bg-green-600 h-4 rounded-full" 
+                style={{ 
+                  width: `${Math.min((memberReport.financial_summary.total_paid / memberReport.financial_summary.expected_annual_amount) * 100, 100)}%` 
+                }}
+              ></div>
+            </div>
           </div>
         </div>
       )}
