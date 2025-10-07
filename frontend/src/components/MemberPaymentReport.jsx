@@ -207,37 +207,39 @@ const MemberPaymentReport = () => {
 
       {/* Member Report */}
       {memberReport && (
-        <div className="bg-white shadow rounded-lg overflow-hidden mt-6">
+        <div className="bg-white shadow rounded-lg overflow-hidden mt-4">
           {/* Member Info Header */}
           <div className="bg-gray-50 px-6 py-4 border-b border-gray-200">
             <div className="flex flex-col md:flex-row md:items-center md:justify-between">
               <div>
-                <h2 className="text-xl font-bold text-gray-900">{memberReport.member.full_name}</h2>
-                {/* Year Selection - Moved to be right below the member name */}
-                <div className="mt-2 flex items-center">
-                  <label htmlFor="year-select" className="text-sm font-medium text-gray-700 mr-2">
-                    Select Year:
-                  </label>
-                  <select
-                    id="year-select"
-                    value={selectedYear}
-                    onChange={(e) => {
-                      const year = parseInt(e.target.value);
-                      setSelectedYear(year);
-                      fetchMemberReport(selectedMember.id, year);
-                    }}
-                    className="block w-32 pl-3 pr-10 py-1 text-base border-gray-300 focus:outline-none focus:ring-blue-500 focus:border-blue-500 sm:text-sm rounded-md"
-                  >
-                    {/* Generate options for the last 5 years and next 2 years */}
-                    {Array.from({ length: 8 }, (_, i) => {
-                      const year = new Date().getFullYear() - 5 + i;
-                      return (
-                        <option key={year} value={year}>
-                          {year}
-                        </option>
-                      );
-                    })}
-                  </select>
+                <div className="flex flex-col sm:flex-row sm:items-center gap-4">
+                  <h2 className="text-xl font-bold text-gray-900">{memberReport.member.full_name}</h2>
+                  {/* Year Selection - Moved to be right below the member name */}
+                  <div className="flex items-center">
+                    <label htmlFor="year-select" className="text-sm font-bold text-blue-700 mr-2">
+                      Select Year:
+                    </label>
+                    <select
+                      id="year-select"
+                      value={selectedYear}
+                      onChange={(e) => {
+                        const year = parseInt(e.target.value);
+                        setSelectedYear(year);
+                        fetchMemberReport(selectedMember.id, year);
+                      }}
+                      className="block w-32 pl-3 pr-10 py-1 text-base border-gray-300 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 sm:text-sm rounded-md"
+                    >
+                      {/* Generate options for the last 5 years and next 2 years */}
+                      {Array.from({ length: 8 }, (_, i) => {
+                        const year = new Date().getFullYear() - 5 + i;
+                        return (
+                          <option key={year} value={year}>
+                            {year}
+                          </option>
+                        );
+                      })}
+                    </select>
+                  </div>
                 </div>
                 <div className="mt-3 grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2">
                   <div className="flex items-center text-sm text-gray-500">
